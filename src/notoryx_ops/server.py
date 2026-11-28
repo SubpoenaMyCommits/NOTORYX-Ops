@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from . import (
     analytics,
     battery,
+    clusters,
     contactwarn,
     decoder,
     integrations,
@@ -474,6 +475,12 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
             raise HTTPException(404, "No telemetry cached for that node yet.")
         t["summary"] = _telemetry_summary(t["lpp"])
         return t
+
+    @app.get("/api/nodes/clusters")
+    def nodes_clusters(zoom: int = 10, include_ignored: bool = False):
+        all_nodes = mark(st.store.nodes(include_ignored))
+        zoom = max(1, min(18, zoom))
+        return clusters.build_clusters(all_nodes, zoom)
 
     @app.get("/api/nodes/{public_key}/rf-stats")
     def node_rf_stats_endpoint(public_key: str):
