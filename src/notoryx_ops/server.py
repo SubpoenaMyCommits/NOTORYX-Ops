@@ -22,6 +22,7 @@ from . import (
     analytics,
     battery,
     clusters,
+    contactwarn,
     decoder,
     integrations,
     maps,
@@ -30,6 +31,7 @@ from . import (
     planning,
     privacy,
     reach_label,
+    regionlabel,
     relay_attr,
     rfstats,
     settings,
@@ -520,11 +522,17 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     def messages(channel: str | None = None, limit: int = 200):
         pre = st.radio.info().get("public_key", "")[:2] or None
         if channel:
-            rows = st.store.q("SELECT * FROM messages WHERE channel = ? ORDER BY received_at DESC LIMIT ?",
-                              (channel, min(limit, 2000)))
+            rows = st.store.q(
+                "SELECT * FROM messages WHERE channel = ? ORDER BY received_at DESC LIMIT ?",
+                (channel, min(limit, 2000)),
+            )
         else:
-            rows = st.store.q("SELECT * FROM messages ORDER BY received_at DESC LIMIT ?", (min(limit, 2000),))
-        return relay_attr.enrich_messages(st.store, rows, pre)
+            rows = st.store.q(
+                "SELECT * FROM messages ORDER BY received_at DESC LIMIT ?",
+                (min(limit, 2000),),
+            )
+        rows = relay_attr.enrich_messages(st.store, rows, pre)
+        return regionlabel.annotate_messages(st.store, rows)
 
     sent_times: list[float] = []
 
@@ -596,6 +604,12 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     async def reach_contacts():
         """The station radio's contacts. Find a route only works for these. Sends nothing on air."""
         return await st.radio.contacts()
+
+    @app.get("/api/reach/contacts/warning", dependencies=[Depends(operator)])
+    async def reach_contacts_warning():
+        """Contact-list capacity check.  Returns a banner-worthy warning when >90 % full."""
+        contacts = await st.radio.contacts()
+        return contactwarn.contact_warning(len(contacts))
 
     @app.post("/api/reach/route", dependencies=[Depends(operator)])
     async def reach_route(body: RouteIn, request: Request):
