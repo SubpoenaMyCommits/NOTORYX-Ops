@@ -29,6 +29,7 @@ from . import (
     privacy,
     reach_label,
     relay_attr,
+    rfstats,
     settings,
     updates,
     who_repeats,
@@ -470,6 +471,19 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
             raise HTTPException(404, "No telemetry cached for that node yet.")
         t["summary"] = _telemetry_summary(t["lpp"])
         return t
+
+    @app.get("/api/nodes/{public_key}/rf-stats")
+    def node_rf_stats_endpoint(public_key: str):
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", public_key):
+            raise HTTPException(400, "That isn't a node's full public key.")
+        result = rfstats.node_rf_stats(st.store, public_key.lower(), since=st.started_at)
+        if result is None:
+            raise HTTPException(404, "No RF stats for that node since boot.")
+        return result
+
+    @app.get("/api/rf-stats")
+    def all_rf_stats_endpoint():
+        return rfstats.all_rf_stats(st.store, since=st.started_at)
 
     # ---- ignore list ----------------------------------------------------------
     @app.get("/api/ignored")
