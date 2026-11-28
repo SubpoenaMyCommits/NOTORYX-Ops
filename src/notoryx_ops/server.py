@@ -26,10 +26,12 @@ from . import (
     integrations,
     maps,
     netstats,
+    pathtrace,
     planning,
     privacy,
     reach_label,
     relay_attr,
+    rfstats,
     settings,
     updates,
     who_repeats,
@@ -472,6 +474,19 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
         t["summary"] = _telemetry_summary(t["lpp"])
         return t
 
+    @app.get("/api/nodes/{public_key}/rf-stats")
+    def node_rf_stats_endpoint(public_key: str):
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", public_key):
+            raise HTTPException(400, "That isn't a node's full public key.")
+        result = rfstats.node_rf_stats(st.store, public_key.lower(), since=st.started_at)
+        if result is None:
+            raise HTTPException(404, "No RF stats for that node since boot.")
+        return result
+
+    @app.get("/api/rf-stats")
+    def all_rf_stats_endpoint():
+        return rfstats.all_rf_stats(st.store, since=st.started_at)
+
     # ---- ignore list ----------------------------------------------------------
     @app.get("/api/ignored")
     def ignored_list():
@@ -903,6 +918,15 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     def fleet_history(rid: int, days: float = 7):
         rows = st.store.status_history(rid, time.time() - max(0.1, min(days, 365)) * 86400)
         return [battery.annotate(r) for r in rows]
+
+    @app.get("/api/fleet/{rid}/path-trace")
+    def fleet_path_trace(rid: int, days: float = 7):
+        rep = st.store.one("SELECT public_key FROM repeaters WHERE id = ?", (rid,))
+        if rep is None:
+            raise HTTPException(404, "Repeater not found.")
+        days = max(0.1, min(days, 30))
+        paths = pathtrace.observed_paths(st.store, rep["public_key"], days=days)
+        return pathtrace.resolve_paths(st.store, paths)
 
     @app.post("/api/fleet/poll", dependencies=[Depends(operator)])
     def fleet_poll():
