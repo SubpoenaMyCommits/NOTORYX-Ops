@@ -134,8 +134,10 @@ class Ingest:
                 except Exception:  # noqa: BLE001 - a bad report must never stop packet intake
                     log.exception("couldn't read a field message")
             if fresh:
+                relay_path = pkt.path
                 self.hub.publish({"type": "message", "channel": message.channel, "sender": message.sender,
-                                  "text": message.text, "received_at": now, "hops": pkt.hops})
+                                  "text": message.text, "received_at": now, "hops": pkt.hops,
+                                  "relay_path": relay_path})
 
         event = {"type": "packet", "repeat": repeat, **row}
         if pkt.advert:
@@ -146,3 +148,9 @@ class Ingest:
         else:
             self.hub.publish(event)
         return event
+
+    def handle_telemetry(self, pubkey_pre: str, lpp: list, now: float | None = None) -> None:
+        """Cache server-pushed sensor telemetry and broadcast a live event."""
+        now = now or time.time()
+        self.store.upsert_telemetry(pubkey_pre, lpp, now)
+        self.hub.publish({"type": "telemetry", "pubkey_pre": pubkey_pre, "lpp": lpp, "received_at": now})

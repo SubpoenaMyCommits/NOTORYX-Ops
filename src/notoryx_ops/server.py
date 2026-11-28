@@ -18,7 +18,22 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analytics, clusters, decoder, integrations, maps, netstats, planning, privacy, settings, updates
+from . import (
+    analytics,
+    battery,
+    clusters,
+    decoder,
+    integrations,
+    maps,
+    netstats,
+    planning,
+    privacy,
+    reach_label,
+    relay_attr,
+    settings,
+    updates,
+    who_repeats,
+)
 from .auth import COOKIE, RANK, SESSION_DAYS, is_local
 from .channels import decrypt_group_text
 from .config import Config
@@ -43,6 +58,22 @@ def web_dir() -> Path | None:
         if (cand / "index.html").exists():
             return cand
     return None
+
+
+# LPP type names the UI shows as sensor readings.
+_SENSOR_TYPES = {"temperature", "humidity", "barometer", "voltage", "concentration",
+                 "illuminance", "percentage", "altitude", "current", "power", "distance"}
+
+
+def _telemetry_summary(lpp: list) -> dict[str, Any]:
+    """Extract named sensor values from an LPP payload list into a flat {name: value} dict."""
+    out: dict[str, Any] = {}
+    for item in (lpp or []):
+        t = item.get("type") if isinstance(item, dict) else None
+        v = item.get("value") if isinstance(item, dict) else None
+        if t in _SENSOR_TYPES and v is not None:
+            out.setdefault(t, v)
+    return out
 
 
 class RepeaterIn(BaseModel):
@@ -407,9 +438,39 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
                 r["ignored"] = r.get(key) in hidden
         return rows
 
+    def _station_prefix() -> str | None:
+        key = st.radio.info().get("public_key") or ""
+        return key[:2] or None
+
     @app.get("/api/nodes")
     def nodes(include_ignored: bool = False):
-        return mark(st.store.nodes(include_ignored))
+        rows = st.store.nodes(include_ignored)
+        labels = reach_label.fleet_reach(st.store, _station_prefix())
+        telem_map = st.store.all_telemetry()
+        for r in rows:
+            r["reach"] = labels.get(r["public_key"], "unknown")
+            pre = r["public_key"][:12].lower()
+            t = telem_map.get(pre)
+            r["telemetry"] = _telemetry_summary(t["lpp"]) if t else None
+            r["telemetry_at"] = t["received_at"] if t else None
+        return mark(rows)
+
+    @app.get("/api/nodes/{public_key}/reach")
+    def node_reach_ep(public_key: str):
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", public_key):
+            raise HTTPException(400, "Provide the node's full 64-character public key.")
+        label = reach_label.node_reach(st.store, public_key.lower(), _station_prefix())
+        return {"public_key": public_key.lower(), "reach": label}
+
+    @app.get("/api/nodes/{public_key}/telemetry")
+    def node_telemetry(public_key: str):
+        if not re.fullmatch(r"[0-9a-fA-F]{12,64}", public_key):
+            raise HTTPException(400, "Provide at least the first 12 hex characters of the node's public key.")
+        t = st.store.get_telemetry(public_key)
+        if t is None:
+            raise HTTPException(404, "No telemetry cached for that node yet.")
+        t["summary"] = _telemetry_summary(t["lpp"])
+        return t
 
     @app.get("/api/nodes/clusters")
     def nodes_clusters(zoom: int = 10, include_ignored: bool = False):
@@ -442,10 +503,13 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
 
     @app.get("/api/messages")
     def messages(channel: str | None = None, limit: int = 200):
+        pre = st.radio.info().get("public_key", "")[:2] or None
         if channel:
-            return st.store.q("SELECT * FROM messages WHERE channel = ? ORDER BY received_at DESC LIMIT ?",
+            rows = st.store.q("SELECT * FROM messages WHERE channel = ? ORDER BY received_at DESC LIMIT ?",
                               (channel, min(limit, 2000)))
-        return st.store.q("SELECT * FROM messages ORDER BY received_at DESC LIMIT ?", (min(limit, 2000),))
+        else:
+            rows = st.store.q("SELECT * FROM messages ORDER BY received_at DESC LIMIT ?", (min(limit, 2000),))
+        return relay_attr.enrich_messages(st.store, rows, pre)
 
     sent_times: list[float] = []
 
@@ -534,6 +598,28 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
             m = resolve([r["key"][:12]])[0]["matches"]
             r["node"] = m[0] if m else None
         return {"heard": heard, "at": time.time()}
+
+    @app.get("/api/reach/who-repeats-me", dependencies=[Depends(operator)])
+    def reach_who_repeats(window_days: int = 7):
+        """Relay nodes seen in relay paths alongside this station over the last N days.
+
+        Uses stored packet data only — no transmissions are sent.
+        """
+        pre = st.radio.info().get("public_key", "")[:2] or None
+        relayers = who_repeats.repeaters_panel(st.store, pre, window_days=window_days)
+        # Resolve each prefix to a known node if possible.
+        prefixes = [r["prefix"] for r in relayers]
+        resolved = {m["hash"]: m for chunk in [prefixes[i:i + 50] for i in range(0, len(prefixes), 50)]
+                    for m in resolve(chunk) if m["matches"]}
+        for r in relayers:
+            m = resolved.get(r["prefix"])
+            r["node"] = m["matches"][0] if m else None
+        return {
+            "station_prefix": pre,
+            "window_days": window_days,
+            "relayers": relayers,
+            "at": time.time(),
+        }
 
     @app.get("/api/channels")
     def channels():
@@ -781,7 +867,13 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     # ---- fleet ----------------------------------------------------------------
     @app.get("/api/fleet")
     def fleet():
-        return st.fleet.overview()
+        rows = st.fleet.overview()
+        for r in rows:
+            if r.get("last_poll"):
+                battery.annotate(r["last_poll"])
+            if r.get("last_ok"):
+                battery.annotate(r["last_ok"])
+        return rows
 
     @app.post("/api/fleet", dependencies=[Depends(operator)])
     def fleet_add(body: RepeaterIn):
@@ -809,7 +901,8 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
 
     @app.get("/api/fleet/{rid}/history")
     def fleet_history(rid: int, days: float = 7):
-        return st.store.status_history(rid, time.time() - max(0.1, min(days, 365)) * 86400)
+        rows = st.store.status_history(rid, time.time() - max(0.1, min(days, 365)) * 86400)
+        return [battery.annotate(r) for r in rows]
 
     @app.post("/api/fleet/poll", dependencies=[Depends(operator)])
     def fleet_poll():
