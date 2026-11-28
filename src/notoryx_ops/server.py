@@ -25,6 +25,7 @@ from . import (
     integrations,
     maps,
     netstats,
+    pathtrace,
     planning,
     privacy,
     reach_label,
@@ -910,6 +911,15 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     def fleet_history(rid: int, days: float = 7):
         rows = st.store.status_history(rid, time.time() - max(0.1, min(days, 365)) * 86400)
         return [battery.annotate(r) for r in rows]
+
+    @app.get("/api/fleet/{rid}/path-trace")
+    def fleet_path_trace(rid: int, days: float = 7):
+        rep = st.store.one("SELECT public_key FROM repeaters WHERE id = ?", (rid,))
+        if rep is None:
+            raise HTTPException(404, "Repeater not found.")
+        days = max(0.1, min(days, 30))
+        paths = pathtrace.observed_paths(st.store, rep["public_key"], days=days)
+        return pathtrace.resolve_paths(st.store, paths)
 
     @app.post("/api/fleet/poll", dependencies=[Depends(operator)])
     def fleet_poll():
