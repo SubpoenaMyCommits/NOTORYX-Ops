@@ -18,6 +18,7 @@ NOTORYX Ops runs on a Raspberry Pi, a Mac (as its own app window) or in Docker, 
 - **Field work:** hazard reports (flooded road, fallen tree, power line down and more) sent and received as plain channel messages any MeshCore app can read, teams on their own private channels with position tracks, and an offline survey mode for phones that saves each spot and uploads it later. CSV and GPX survey imports.
 - **Analytics:** packet counts, a 7-day activity grid, packet types, busiest relays, most active nodes and a one-byte prefix clash check.
 - **Accounts and integrations:** optional sign-in with viewer, operator and admin roles (the admin token keeps working for scripts), GeoJSON and GPX exports, Prometheus metrics at `/metrics`, a read-only public map at `/public` with rounded positions (off by default), Home Assistant sensors over MQTT discovery, and a PostgreSQL archive (`pip install "notoryx-ops[postgres]"`).
+- **Sharing, only if you turn it on:** nothing the radio hears leaves the station by default, and the Station page lists every outgoing connection. Two switches add your station to public numbers: 7-day counts to a stats relay every 15 minutes, and a 5-minute summary to sentinel.meshmayhem.org (packets heard, best signal, most hops and short scrambled node IDs) for the "NOTORYX network" numbers on meshmayhem.org. Neither sends names, messages, keys or positions. See [What the station sends out](docs/USER_GUIDE.md#what-the-station-sends-out).
 - **Looks:** BLACKOUT (the default), Aurora, Ember, Nebula, Graphite and Sandstone. The map, node, route, signal and chart colours change with the look.
 - **Meshtastic add-on (optional, GPL-3.0):** remote admin of Meshtastic nodes over the air, settings templates with compliance checks, and a Meshtastic⇄MeshCore channel bridge. See [the add-on](addons/meshtastic/).
 
@@ -67,6 +68,9 @@ Demo mode fills the dashboard with made-up traffic and a pretend fleet. Nothing 
 | `addons/meshtastic/` | Meshtastic add-on (GPL-3.0, its own package) |
 | `src/notoryx_ops/auth.py` | Accounts, roles and sign-in sessions |
 | `src/notoryx_ops/integrations.py` | Exports, metrics, public map, Home Assistant, PostgreSQL |
+| `src/notoryx_ops/netstats.py` | Opt-in 7-day counts for a stats relay |
+| `src/notoryx_ops/netshare.py` | Opt-in 5-minute summary of what the station radio hears |
+| `src/notoryx_ops/privacy.py` | The list of everything that can leave the station (checked on every build) |
 | `src/notoryx_ops/server.py` | Web API and live updates |
 | `web/` | Dashboard (React, MapLibre, uPlot) |
 | `web/src/themes.ts` | The looks (BLACKOUT is the default) |

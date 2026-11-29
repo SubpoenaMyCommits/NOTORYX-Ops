@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { ago, api, getToken, setToken, unignoreNode, useApi } from "../api";
+import { ago, api, clock, getToken, setToken, unignoreNode, useApi } from "../api";
 import { LookGallery } from "../components/ThemePicker";
 import Accounts from "../components/Accounts";
 import RadioCard from "../components/RadioCard";
@@ -73,6 +73,14 @@ const SECTIONS: [string, string][] = [
   ["set-access", "Access"],
 ];
 
+/** One line on how the network activity summary is doing. */
+function shareStatus(n: any): string {
+  if (!n || !n.enabled) return "Off. Nothing is counted or sent.";
+  if (n.state === "error") return `The last summary wasn't sent: ${n.error}. The next one is tried after more radio traffic.`;
+  if (n.last_sent) return `Last summary sent ${clock(n.last_sent, false)}: ${n.last_packets} packets, ${n.last_nodes} new node IDs.`;
+  return "On. The first summary goes out 5 minutes after the radio hears a packet.";
+}
+
 const CHANNEL_HELP = "Public, a #hashtag channel, or a private channel as Name=32 hex digits.";
 
 export default function Settings() {
@@ -93,6 +101,7 @@ export default function Settings() {
   const [intMsg, setIntMsg] = useState("");
   const [base, setBase] = useState("");
   const me = useMe();
+  const { data: stn } = useApi<any>("/api/station", 60000);
 
   const load = () =>
     api("/api/settings")
@@ -399,6 +408,20 @@ export default function Settings() {
             <button type="button" onClick={() => api<any>("/api/integrations/stats/push", { method: "POST" }).then((r) => setIntMsg(`Sent: ${r.sent.repeaters} repeaters, ${r.sent.nodes} nodes, ${r.sent.countries} countries, ${r.sent.links} links.`)).catch((e) => setIntMsg(e.message))}>Send now</button>
             <span className="small faint">Save first.</span>
           </div>
+        </div>
+
+        <div className="card">
+          <h2>Network activity summary</h2>
+          <div className="small muted" style={{ marginBottom: 10 }}>
+            Adds what this station's radio hears to the "NOTORYX network" numbers on meshmayhem.org. Every 5 minutes with radio traffic, sends
+            sentinel.meshmayhem.org how many packets were heard, the best signal, the most hops and a short scrambled ID for each node whose advert was heard,
+            so a node heard by several stations is counted once. Never message text, names, keys or positions, and nothing that names this station or its radio.
+            The server does see your internet address. Packets from MQTT feeds and the station's own packets are left out. Turning it off drops anything not yet sent.
+          </div>
+          <div className="formgrid">
+            <Field label="Share summary"><input type="checkbox" checked={!!s.integrations.network_share} onChange={(e) => set("integrations.network_share", e.target.checked)} /></Field>
+          </div>
+          <div className="small faint" style={{ marginTop: 8 }}>{shareStatus(stn?.network_share)}</div>
         </div>
 
         <div className="card">

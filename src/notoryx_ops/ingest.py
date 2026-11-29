@@ -63,6 +63,7 @@ class Ingest:
         self.hub = hub
         self.counts = {"ok": 0, "bad": 0}
         self.field = None  # set by the station: field reports and position tracks
+        self.netshare = None  # set by the station: the opt-in network summary
 
     def handle(
         self,
@@ -87,6 +88,11 @@ class Ingest:
         message = None
         if pkt.payload_type == "group_text":
             message = decrypt_group_text(bytes.fromhex(pkt.payload), self.channels)
+        if self.netshare and source == "radio":  # only what the station's own radio heard
+            try:
+                self.netshare.record(pkt, snr, message.sender if message else None)
+            except Exception:  # noqa: BLE001 - counting must never stop packet intake
+                log.exception("couldn't count a packet for the network summary")
 
         node_key = pkt.advert.public_key if pkt.advert else None
         row = {

@@ -52,6 +52,7 @@ Everything is stored in a settings file you can also edit by hand. The main part
 | `[fleet]` | Poll interval (minimum 5 minutes), spacing between repeaters, quiet hours, low battery volts, expected firmware |
 | `[alerts]` | Discord webhook URL, generic webhook URL and its signing secret |
 | `[[mqtt]]` | One block per broker that carries observer packets |
+| `[integrations]` | Public map, metrics token, and the two sharing switches `stats_push` and `network_share` (both `false` until you turn them on) |
 
 Restart the station after editing the file by hand.
 
@@ -88,6 +89,15 @@ Every fleet request goes over the air. By default each repeater is polled every 
 - Admin passwords and channel keys stay in the station's database and settings file, both readable only by the station user.
 - Without an `admin_token`, changes are only accepted from the station computer itself. With one, every change needs it.
 - The dashboard has no login for reading. Keep it on your own network.
+
+## What the station sends out
+
+Nothing your radio hears leaves the station unless you turn a feature on. The **Station** page lists every outgoing connection under **What leaves this station**, with whether it is on and where to switch it. Every build checks that no other code can reach the network.
+
+Two optional features send numbers for public pages. Both are off until you switch them on in **Settings → Sharing**:
+
+- **Live network stats** sends 7-day counts (repeaters, nodes, countries, links) to a stats relay every 15 minutes, with a short key prefix and a country code per node. It needs the relay's address and a token from the relay owner. No names, positions, messages or fleet data are sent, and ignored nodes are left out.
+- **Network activity summary** adds what your station radio hears to the "NOTORYX network" numbers on meshmayhem.org. While it is on, the station sends sentinel.meshmayhem.org one summary every 5 minutes with radio traffic: how many packets it heard, the best signal, the most hops and a short scrambled ID for each node whose advert it heard, so a node heard by several stations is counted once. No message text, names, keys or positions are sent, and nothing names your station or its radio, but the server sees your internet address. It keeps a scrambled form of that address for a day to limit how often one address can send, and the summaries for 30 days. Packets from MQTT feeds and the station radio's own packets are not counted. A summary that can't be sent is dropped; only its node IDs wait for the next one. Turning the feature off stops sending and drops anything not yet sent. In the settings file it is `network_share` under `[integrations]`.
 
 ## Observer messages over MQTT
 
