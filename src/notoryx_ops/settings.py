@@ -61,7 +61,7 @@ def public_view(cfg: Config) -> dict[str, Any]:
             "metrics_token_set": bool(cfg.metrics_token), "public_map": cfg.public_map, "public_title": cfg.public_title,
             "public_precision": cfg.public_precision, "public_show_companions": cfg.public_show_companions,
             "stats_push": cfg.stats_push_enabled, "stats_push_url": cfg.stats_push_url,
-            "stats_push_token_set": bool(cfg.stats_push_token),
+            "stats_push_token_set": bool(cfg.stats_push_token), "network_share": cfg.network_share_enabled,
         },
         "homeassistant": {
             "enabled": cfg.ha_enabled, "host": cfg.ha_host, "port": cfg.ha_port, "username": cfg.ha_username,
@@ -214,6 +214,7 @@ def apply_changes(cfg: Config, data: dict[str, Any]) -> list[str]:
             new["stats_push_token"] = stok
         if new["stats_push_enabled"] and not (new["stats_push_url"] and new.get("stats_push_token", cfg.stats_push_token)):
             raise ValueError("Enter the stats relay address and token before turning stats sharing on.")
+        new["network_share_enabled"] = bool(ig.get("network_share", cfg.network_share_enabled))
     ha = data.get("homeassistant") or {}
     if ha:
         new["ha_enabled"] = bool(ha.get("enabled", cfg.ha_enabled))
@@ -341,6 +342,7 @@ def to_toml(cfg: Config) -> str:
         f"stats_push = {'true' if cfg.stats_push_enabled else 'false'}",
         f"stats_push_url = {_q(cfg.stats_push_url)}",
         f"stats_push_token = {_q(cfg.stats_push_token)}",
+        f"network_share = {'true' if cfg.network_share_enabled else 'false'}",
         "",
         "[homeassistant]",
         f"enabled = {'true' if cfg.ha_enabled else 'false'}",

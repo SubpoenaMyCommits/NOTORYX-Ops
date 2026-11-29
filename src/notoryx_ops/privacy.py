@@ -38,6 +38,10 @@ FLOWS: tuple[Flow, ...] = (
          True, ("integrations",), lambda c: c.pg_enabled, "Settings › PostgreSQL archive"),
     Flow("stats_push", "Live network stats", "Counts and short node ids every 15 minutes. No names, messages or positions.",
          True, ("netstats",), lambda c: c.stats_push_enabled, "Settings › Live network stats"),
+    Flow("network_share", "Network activity summary",
+         "Every 5 minutes: packets heard, best signal, most hops and short scrambled node ids. No names, messages, "
+         "keys or positions.",
+         True, ("netshare",), lambda c: c.network_share_enabled, "Settings › Network activity summary"),
     Flow("public_map", "Public map", "Repeater names and rounded positions to anyone who opens /public.",
          True, (), lambda c: c.public_map, "Settings › Public map"),
     Flow("share", "Radio sharing", "Lets one app on your network use the station radio over TCP.",

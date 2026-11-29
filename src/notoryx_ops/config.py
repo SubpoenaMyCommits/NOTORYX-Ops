@@ -110,6 +110,10 @@ public_show_companions = false
 stats_push = false
 stats_push_url = "https://stats.meshmayhem.org/v1/push"
 stats_push_token = ""
+# Send a summary of what the station radio hears (packet count, best signal, most hops and
+# short scrambled node ids; no names, messages, keys or positions) to sentinel.meshmayhem.org
+# every 5 minutes, for the "NOTORYX network" numbers on meshmayhem.org.
+network_share = false
 
 [homeassistant]
 # Publishes station and fleet sensors to Home Assistant over MQTT (discovery).
@@ -203,6 +207,7 @@ class Config:
     stats_push_enabled: bool = False
     stats_push_url: str = ""
     stats_push_token: str = ""
+    network_share_enabled: bool = False
     ha_enabled: bool = False
     ha_host: str = ""
     ha_port: int = 1883
@@ -300,6 +305,7 @@ def load(path: Path | None = None) -> Config:
         stats_push_enabled=bool(ig.get("stats_push", False)),
         stats_push_url=str(ig.get("stats_push_url", "")),
         stats_push_token=str(ig.get("stats_push_token", "")),
+        network_share_enabled=bool(ig.get("network_share", False)),
         ha_enabled=bool(ha.get("enabled", False)),
         ha_host=str(ha.get("host", "")),
         ha_port=int(ha.get("port", 1883)),

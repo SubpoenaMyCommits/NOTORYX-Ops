@@ -19,6 +19,7 @@ from .ingest import Hub, Ingest
 from .integrations import HomeAssistant, PostgresArchive
 from .maps import MapCache
 from .mqtt_ingest import MqttFeed
+from .netshare import NetworkShare
 from .netstats import StatsPush
 from .planning import Planner
 from .radio import RadioLink
@@ -54,6 +55,8 @@ class Station:
         self.ha = HomeAssistant(cfg, self.store, self)
         self.pg = PostgresArchive(cfg, self.store)
         self.stats_push = StatsPush(cfg, self.store)
+        self.net_share = NetworkShare(cfg, own=lambda: getattr(self.radio, "self_info", None) or {})
+        self.ingest.netshare = self.net_share
         from .share import RadioShare
 
         self.share = RadioShare(cfg, self)
@@ -154,6 +157,8 @@ class Station:
         if (self.cfg.stats_push_enabled, self.cfg.stats_push_url, self.cfg.stats_push_token) != push_before:
             self.stats_push.stop()
             self.stats_push.start()
+        if not self.cfg.network_share_enabled:
+            self.net_share.clear()  # turning it off drops anything not yet sent
         if (self.cfg.share_enabled, self.cfg.share_port) != share_before:
             await self.share.stop()
             await self.share.start()
@@ -170,6 +175,7 @@ class Station:
         self.ha.stop()
         self.pg.stop()
         self.stats_push.stop()
+        self.net_share.stop()
         for a in self.addons:
             try:
                 a.stop()
@@ -202,6 +208,7 @@ class Station:
             "homeassistant": self.ha.info(),
             "postgres": self.pg.info(),
             "stats_push": self.stats_push.info(),
+            "network_share": self.net_share.info(),
             "public_map": self.cfg.public_map,
             "addons": [{"id": a.id, "name": a.name, "version": a.version, "license": a.license} for a in self.addons],
         }
