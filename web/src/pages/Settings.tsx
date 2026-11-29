@@ -73,12 +73,30 @@ const SECTIONS: [string, string][] = [
   ["set-access", "Access"],
 ];
 
-/** One line on how the network activity summary is doing. */
-function shareStatus(n: any): string {
-  if (!n || !n.enabled) return "Off. Nothing is counted or sent.";
-  if (n.state === "error") return `The last summary wasn't sent: ${n.error}. The next one is tried after more radio traffic.`;
-  if (n.last_sent) return `Last summary sent ${clock(n.last_sent, false)}: ${n.last_packets} packets, ${n.last_nodes} new node IDs.`;
+/** A switch that is ticked or unticked but not saved yet, in words; null once the page matches the station. */
+function unsaved(ticked: boolean, saved: boolean): string | null {
+  if (ticked === saved) return null;
+  return ticked ? "Not on yet: press Save to turn it on." : "Still on: press Save to turn it off.";
+}
+
+/** One line on how live activity sharing is doing. */
+function shareStatus(n: any, ticked: boolean, saved: boolean): string {
+  const pending = unsaved(ticked, saved);
+  if (pending) return pending;
+  if (!saved) return "Off. Nothing is counted or sent.";
+  if (n?.state === "error") return `On, but the last summary wasn't sent: ${n.error}. The next one is tried after more radio traffic.`;
+  if (n?.enabled && n.last_sent) return `On. Last summary sent ${clock(n.last_sent, false)}: ${n.last_packets} packets, ${n.last_nodes} new node IDs.`;
   return "On. The first summary goes out 5 minutes after the radio hears a packet.";
+}
+
+/** One line on how the 7-day totals push is doing. */
+function totalsStatus(n: any, ticked: boolean, saved: boolean): string {
+  const pending = unsaved(ticked, saved);
+  if (pending) return pending;
+  if (!saved) return "Off. Nothing is sent.";
+  if (n?.state === "error") return `On, but the last send failed: ${n.error}.`;
+  if (n?.enabled && n.last_push) return `On. Last sent ${clock(n.last_push, false)}.`;
+  return "On. The first totals go out about half a minute after it is turned on, then every 15 minutes.";
 }
 
 const CHANNEL_HELP = "Public, a #hashtag channel, or a private channel as Name=32 hex digits.";
@@ -101,7 +119,7 @@ export default function Settings() {
   const [intMsg, setIntMsg] = useState("");
   const [base, setBase] = useState("");
   const me = useMe();
-  const { data: stn } = useApi<any>("/api/station", 60000);
+  const { data: stn, reload: reloadStn } = useApi<any>("/api/station", 60000);
 
   const load = () =>
     api("/api/settings")
@@ -143,6 +161,7 @@ export default function Settings() {
         if (token !== null) setToken(token);
         setS(r.settings);
         setBase(JSON.stringify(r.settings));
+        reloadStn();
         setTok(null);
         setDiscord(null);
         setSecret(null);
@@ -162,6 +181,7 @@ export default function Settings() {
   const r = s.radio;
   const secretsTyped = [token, discord, secret, metricsTok, statsTok, haPw, pgDsn].some((v) => v !== null) || Object.keys(mqttPw).length > 0;
   const dirty = secretsTyped || JSON.stringify(s) !== base;
+  const saved = base ? JSON.parse(base).integrations : {};
   return (
     <>
       <div className="settop">
@@ -394,34 +414,31 @@ export default function Settings() {
         </div>
 
         <div className="card">
-          <h2>Live network stats</h2>
-          <div className="small muted" style={{ marginBottom: 10 }}>
-            Every 15 minutes, sends 7-day counts (repeaters, nodes, countries, links) to a stats relay for a public "live network" page.
-            Only a short key prefix and country code per node are sent, never names, positions, messages or fleet data. Ignored nodes are left out.
+          <h2>Share with meshmayhem.org</h2>
+          <div className="small muted" style={{ marginBottom: 6 }}>
+            Two optional ways to add this station to the public numbers on meshmayhem.org. Both are off until you turn them on, and neither sends names, messages, keys or positions.
           </div>
-          <div className="formgrid">
-            <Field label="Share stats"><input type="checkbox" checked={!!s.integrations.stats_push} onChange={(e) => set("integrations.stats_push", e.target.checked)} /></Field>
+          <Field label="Live activity" hint={'Every 5 minutes with radio traffic: how many packets the station radio heard, the best signal, the most hops and a short scrambled ID for each node whose advert was heard. Shown as "NOTORYX network, 24 hours".'}>
+            <input type="checkbox" checked={!!s.integrations.network_share} onChange={(e) => set("integrations.network_share", e.target.checked)} />
+          </Field>
+          <div className="small faint">
+            Goes to sentinel.meshmayhem.org, which sees your internet address. Nothing names this station or its radio. MQTT feeds and the station's own packets are not counted.
+          </div>
+          <div className="small" role="status" style={{ marginTop: 6 }}>{shareStatus(stn?.network_share, !!s.integrations.network_share, !!saved.network_share)}</div>
+
+          <div style={{ borderTop: "1px solid var(--line)", margin: "12px 0 6px" }} />
+          <Field label="7-day totals" hint="Every 15 minutes: counts of repeaters, nodes, countries and links, with a short key prefix and country code per node. Ignored nodes are left out. Shown in the live network strip.">
+            <input type="checkbox" checked={!!s.integrations.stats_push} onChange={(e) => set("integrations.stats_push", e.target.checked)} />
+          </Field>
+          <div className="formgrid" style={{ marginTop: 6 }}>
             <Field label="Relay address"><input value={s.integrations.stats_push_url} placeholder="https://stats.meshmayhem.org/v1/push" onChange={(e) => set("integrations.stats_push_url", e.target.value)} /></Field>
             <Field label="Relay token"><Secret isSet={s.integrations.stats_push_token_set} value={statsTok} onChange={setStatsTok} placeholder="24+ characters, from the relay owner" /></Field>
           </div>
+          <div className="small" role="status" style={{ marginTop: 6 }}>{totalsStatus(stn?.stats_push, !!s.integrations.stats_push, !!saved.stats_push)}</div>
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" onClick={() => api<any>("/api/integrations/stats/push", { method: "POST" }).then((r) => setIntMsg(`Sent: ${r.sent.repeaters} repeaters, ${r.sent.nodes} nodes, ${r.sent.countries} countries, ${r.sent.links} links.`)).catch((e) => setIntMsg(e.message))}>Send now</button>
+            <button type="button" onClick={() => api<any>("/api/integrations/stats/push", { method: "POST" }).then((r) => setIntMsg(`Sent: ${r.sent.repeaters} repeaters, ${r.sent.nodes} nodes, ${r.sent.countries} countries, ${r.sent.links} links.`)).catch((e) => setIntMsg(e.message))}>Send totals now</button>
             <span className="small faint">Save first.</span>
           </div>
-        </div>
-
-        <div className="card">
-          <h2>Network activity summary</h2>
-          <div className="small muted" style={{ marginBottom: 10 }}>
-            Adds what this station's radio hears to the "NOTORYX network" numbers on meshmayhem.org. Every 5 minutes with radio traffic, sends
-            sentinel.meshmayhem.org how many packets were heard, the best signal, the most hops and a short scrambled ID for each node whose advert was heard,
-            so a node heard by several stations is counted once. Never message text, names, keys or positions, and nothing that names this station or its radio.
-            The server does see your internet address. Packets from MQTT feeds and the station's own packets are left out. Turning it off drops anything not yet sent.
-          </div>
-          <div className="formgrid">
-            <Field label="Share summary"><input type="checkbox" checked={!!s.integrations.network_share} onChange={(e) => set("integrations.network_share", e.target.checked)} /></Field>
-          </div>
-          <div className="small faint" style={{ marginTop: 8 }}>{shareStatus(stn?.network_share)}</div>
         </div>
 
         <div className="card">
