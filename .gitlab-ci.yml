@@ -4,9 +4,9 @@
 # Release builds: run manually from GitLab CI → Pipelines → Run pipeline.
 # CI (lint + tests): runs on every push to main and on merge requests.
 #
-# Required CI/CD variable: GITLAB_RELEASE_TOKEN
-#   A GitLab personal access token (api scope) for publishing to
-#   notoryx1/notoryx-ops-releases.  Set it in Settings → CI/CD → Variables.
+# No CI/CD variables required.
+# Release builds use CI_JOB_TOKEN (automatic) to publish to
+# notoryx1/notoryx-ops-releases in the same group.
 
 stages:
   - test
@@ -60,7 +60,7 @@ build:
   stage: build
   image: python:3.12-slim
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $BUILD_RELEASE == "true"
       when: always
   script:
     - apt-get update -qq && apt-get install -y -qq nodejs npm zip
@@ -94,7 +94,7 @@ mac:
   needs: [build]
   tags: [saas-macos-medium-m1]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $BUILD_RELEASE == "true"
       when: always
   script:
     - |
@@ -112,7 +112,7 @@ windows:
   needs: [build]
   tags: [saas-windows-medium-amd64]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $BUILD_RELEASE == "true"
       when: always
   script:
     - $V = $env:VERSION
@@ -154,21 +154,20 @@ release:
   image: alpine:3.20
   needs: [build, mac, windows]
   rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $BUILD_RELEASE == "true"
       when: always
   script:
     - apk add --no-cache curl python3 -q
     - V=$VERSION
     - |
       RELEASES_ID=89744506   # notoryx1/notoryx-ops-releases project id
-      TOKEN=$GITLAB_RELEASE_TOKEN
       API="https://gitlab.com/api/v4"
 
       upload() {
         local FILE=$1 NAME=$2
         echo "Uploading $NAME..."
         curl -sf --retry 3 \
-          --header "PRIVATE-TOKEN: $TOKEN" \
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" \
           --upload-file "$FILE" \
           "$API/projects/$RELEASES_ID/packages/generic/notoryx-ops/v$V/$NAME"
       }
@@ -176,7 +175,7 @@ release:
       link() {
         local NAME=$1 URL=$2
         curl -sf --retry 3 \
-          --header "PRIVATE-TOKEN: $TOKEN" \
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" \
           --header "Content-Type: application/json" \
           --request POST \
           --data "{\"name\":\"$NAME\",\"url\":\"$URL\",\"link_type\":\"package\"}" \
@@ -185,7 +184,7 @@ release:
 
       # Ensure tag + release exist on the releases repo
       curl -sf --retry 3 \
-        --header "PRIVATE-TOKEN: $TOKEN" \
+        --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         --header "Content-Type: application/json" \
         --request POST \
         --data "{\"tag_name\":\"v$V\",\"ref\":\"main\",\"name\":\"v$V\",\"description\":\"NOTORYX Ops v$V\"}" \
