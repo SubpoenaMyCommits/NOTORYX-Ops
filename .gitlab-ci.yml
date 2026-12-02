@@ -60,8 +60,8 @@ build:
   stage: build
   image: python:3.12-slim
   rules:
-    - if: $BUILD_RELEASE == "true"
-      when: always
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
   script:
     - apt-get update -qq && apt-get install -y -qq nodejs npm zip
     - pip install build -q
@@ -94,8 +94,8 @@ mac:
   needs: [build]
   tags: [saas-macos-medium-m1]
   rules:
-    - if: $BUILD_RELEASE == "true"
-      when: always
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
   script:
     - |
       V=$VERSION
@@ -112,8 +112,8 @@ windows:
   needs: [build]
   tags: [saas-windows-medium-amd64]
   rules:
-    - if: $BUILD_RELEASE == "true"
-      when: always
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
   script:
     - $V = $env:VERSION
     - $WHL = Get-ChildItem out\notoryx_ops-*.whl | Select-Object -ExpandProperty FullName
@@ -154,8 +154,8 @@ release:
   image: alpine:3.20
   needs: [build, mac, windows]
   rules:
-    - if: $BUILD_RELEASE == "true"
-      when: always
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
   script:
     - apk add --no-cache curl python3 -q
     - V=$VERSION
