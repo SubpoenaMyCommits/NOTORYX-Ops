@@ -1,0 +1,202 @@
+# NOTORYX Ops CI/CD — GitLab
+# Mirrors the GitHub Actions workflow with an added Windows build.
+#
+# Release builds: run manually from GitLab CI → Pipelines → Run pipeline.
+# CI (lint + tests): runs on every push to main and on merge requests.
+#
+# Required CI/CD variable: GITLAB_RELEASE_TOKEN
+#   A GitLab personal access token (api scope) for publishing to
+#   notoryx1/notoryx-ops-releases.  Set it in Settings → CI/CD → Variables.
+
+stages:
+  - test
+  - build
+  - package
+  - release
+
+# ── Lint + tests ──────────────────────────────────────────────────────────────
+
+station:
+  stage: test
+  image: python:$PYTHON_VER
+  parallel:
+    matrix:
+      - PYTHON_VER: ["3.10", "3.13"]
+  script:
+    - pip install -e ".[dev]" -q
+    - ruff check src tests tools
+    - python tools/privacy_check.py
+    - pytest -q
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+meshtastic-addon:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -e ".[dev]" -e "addons/meshtastic[dev]" -q
+    - ruff check addons/meshtastic
+    - cd addons/meshtastic && pytest -q
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+dashboard:
+  stage: test
+  image: node:22-slim
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths: [web/node_modules/]
+  script:
+    - cd web && npm ci && npm run build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# ── Release build (manual trigger only) ───────────────────────────────────────
+
+build:
+  stage: build
+  image: python:3.12-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+  script:
+    - apt-get update -qq && apt-get install -y -qq nodejs npm zip
+    - pip install build -q
+    - cd web && npm ci -q && npm run build && cd ..
+    - rm -rf src/notoryx_ops/web && cp -R web/dist src/notoryx_ops/web
+    - python -m build --wheel --sdist --outdir dist
+    - |
+      VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+      echo "VERSION=$VERSION" >> build.env
+      WHL=$(ls dist/*.whl)
+      mkdir -p out
+      cp "$WHL" out/
+      cp dist/*.tar.gz out/notoryx-ops-$VERSION-source.tar.gz
+      mkdir -p pi/notoryx-ops-$VERSION-pi
+      cp "$WHL" packaging/pi/install.sh packaging/pi/kiosk.sh pi/notoryx-ops-$VERSION-pi/
+      tar -C pi -czf out/notoryx-ops-$VERSION-pi.tar.gz notoryx-ops-$VERSION-pi
+      mkdir -p dk/notoryx-ops-$VERSION-docker
+      cp "$WHL" packaging/docker/Dockerfile packaging/docker/docker-compose.yml dk/notoryx-ops-$VERSION-docker/
+      (cd dk && zip -qr ../out/notoryx-ops-$VERSION-docker.zip notoryx-ops-$VERSION-docker)
+      python -m build --wheel --outdir addon-dist addons/meshtastic
+      cp addon-dist/*.whl out/
+  artifacts:
+    paths: [out/]
+    reports:
+      dotenv: build.env
+    expire_in: 1 day
+
+mac:
+  stage: package
+  needs: [build]
+  tags: [saas-macos-medium-m1]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+  script:
+    - |
+      V=$VERSION
+      mkdir -p mac-out
+      macos/build-app.sh out/notoryx_ops-$V-py3-none-any.whl mac
+      lipo -archs "mac/NOTORYX Ops.app/Contents/MacOS/NOTORYX Ops"
+      ditto -c -k --keepParent "mac/NOTORYX Ops.app" mac-out/notoryx-ops-$V-mac.zip
+  artifacts:
+    paths: [mac-out/]
+    expire_in: 1 day
+
+windows:
+  stage: package
+  needs: [build]
+  tags: [saas-windows-medium-amd64]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+  script:
+    - $V = $env:VERSION
+    - $WHL = Get-ChildItem out\notoryx_ops-*.whl | Select-Object -ExpandProperty FullName
+    - Write-Host "Building Windows exe for $V from $WHL"
+    - pip install $WHL pyinstaller --quiet
+    - |
+      pyinstaller `
+        --onefile `
+        --console `
+        --name "NOTORYX Ops" `
+        --hidden-import "uvicorn.logging" `
+        --hidden-import "uvicorn.loops" `
+        --hidden-import "uvicorn.loops.auto" `
+        --hidden-import "uvicorn.loops.asyncio" `
+        --hidden-import "uvicorn.protocols" `
+        --hidden-import "uvicorn.protocols.http" `
+        --hidden-import "uvicorn.protocols.http.auto" `
+        --hidden-import "uvicorn.protocols.http.h11_impl" `
+        --hidden-import "uvicorn.protocols.websockets" `
+        --hidden-import "uvicorn.protocols.websockets.auto" `
+        --hidden-import "uvicorn.protocols.websockets.websockets_impl" `
+        --hidden-import "uvicorn.lifespan" `
+        --hidden-import "uvicorn.lifespan.off" `
+        --hidden-import "uvicorn.lifespan.on" `
+        --collect-all "notoryx_ops" `
+        windows/launcher.py
+    - New-Item -ItemType Directory -Force -Path win-out | Out-Null
+    - Compress-Archive -Path "dist\NOTORYX Ops.exe" -DestinationPath "win-out\notoryx-ops-$V-windows.zip" -Force
+    - Write-Host "Built win-out\notoryx-ops-$V-windows.zip"
+  artifacts:
+    paths: [win-out/]
+    expire_in: 1 day
+
+# ── Publish to notoryx1/notoryx-ops-releases ──────────────────────────────────
+
+release:
+  stage: release
+  image: alpine:3.20
+  needs: [build, mac, windows]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+  script:
+    - apk add --no-cache curl python3 -q
+    - V=$VERSION
+    - |
+      RELEASES_ID=89744506   # notoryx1/notoryx-ops-releases project id
+      TOKEN=$GITLAB_RELEASE_TOKEN
+      API="https://gitlab.com/api/v4"
+
+      upload() {
+        local FILE=$1 NAME=$2
+        echo "Uploading $NAME..."
+        curl -sf --retry 3 \
+          --header "PRIVATE-TOKEN: $TOKEN" \
+          --upload-file "$FILE" \
+          "$API/projects/$RELEASES_ID/packages/generic/notoryx-ops/v$V/$NAME"
+      }
+
+      link() {
+        local NAME=$1 URL=$2
+        curl -sf --retry 3 \
+          --header "PRIVATE-TOKEN: $TOKEN" \
+          --header "Content-Type: application/json" \
+          --request POST \
+          --data "{\"name\":\"$NAME\",\"url\":\"$URL\",\"link_type\":\"package\"}" \
+          "$API/projects/$RELEASES_ID/releases/v$V/assets/links" > /dev/null
+      }
+
+      # Ensure tag + release exist on the releases repo
+      curl -sf --retry 3 \
+        --header "PRIVATE-TOKEN: $TOKEN" \
+        --header "Content-Type: application/json" \
+        --request POST \
+        --data "{\"tag_name\":\"v$V\",\"ref\":\"main\",\"name\":\"v$V\",\"description\":\"NOTORYX Ops v$V\"}" \
+        "$API/projects/$RELEASES_ID/releases" || true
+
+      PKG_BASE="$API/projects/$RELEASES_ID/packages/generic/notoryx-ops/v$V"
+
+      for f in out/* mac-out/* win-out/*; do
+        NAME=$(basename "$f")
+        upload "$f" "$NAME"
+        link "$NAME" "$PKG_BASE/$NAME"
+      done
+
+      echo "Published v$V to notoryx1/notoryx-ops-releases"
