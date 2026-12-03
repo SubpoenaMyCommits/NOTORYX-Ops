@@ -1,0 +1,49 @@
+/* Mesh Doctor */
+.doc-hero { display: flex; gap: 22px; align-items: center; padding: 18px 20px; position: relative; overflow: hidden; }
+.doc-hero::before { content: ""; position: absolute; inset: -40% auto auto -10%; width: 340px; height: 340px; border-radius: 50%;
+  background: radial-gradient(circle, var(--glow, var(--accent-bg)) 0%, transparent 70%); opacity: 0.6; pointer-events: none; }
+.doc-ring { width: 150px; height: 150px; flex: none; position: relative; }
+.doc-ring-fill { transition: stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1); }
+.doc-grade { font-size: 46px; font-weight: 700; letter-spacing: -1px; }
+.doc-score { font-size: 11px; fill: var(--text-2); letter-spacing: 0.5px; }
+.doc-hero-text { flex: 1; min-width: 0; position: relative; }
+.doc-verdict { font-size: 19px !important; font-weight: 600; margin: 0 0 12px !important; }
+.doc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.doc-stats > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; display: flex; flex-direction: column; }
+.doc-stats strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.doc-stats span { font-size: 11px; color: var(--text-3); }
+.doc-stats.compact strong { font-size: 16px; }
+.doc-stats.compact { margin: 10px 0; }
+.t-warn { color: var(--warn); } .t-bad { color: var(--bad); }
+.doc-fix ol { margin: 4px 0 0; padding-left: 20px; font-size: 13px; color: var(--text-2); }
+.doc-fix li { margin-bottom: 4px; } .doc-fix a { color: var(--text); font-weight: 600; }
+.doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.doc-check { margin-bottom: 0; display: flex; flex-direction: column; gap: 8px; border-left: 3px solid var(--line); transition: transform .15s, box-shadow .15s; }
+.doc-check:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.doc-check.ok { border-left-color: var(--ok); } .doc-check.warn { border-left-color: var(--warn); } .doc-check.bad { border-left-color: var(--bad); }
+.doc-check-head { display: flex; align-items: center; gap: 8px; } .doc-check-head h2 { margin: 0 !important; }
+.doc-badge { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700;
+  background: var(--panel-2); color: var(--text-3); }
+.doc-badge.ok { background: var(--ok-bg); color: var(--ok); } .doc-badge.warn { background: var(--warn-bg); color: var(--warn); }
+.doc-badge.bad { background: var(--bad-bg); color: var(--bad); }
+.doc-bar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+.doc-bar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .9s ease-out; }
+.doc-check.warn .doc-bar > div { background: var(--warn); } .doc-check.bad .doc-bar > div { background: var(--bad); }
+.doc-summary { margin: 0; font-size: 13px; }
+.doc-findings { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--text-2); }
+.doc-advice { margin: 0; font-size: 12.5px; color: var(--text-2); background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+.doc-check .health-act { align-self: flex-start; }
+@media (max-width: 760px) { .doc-hero { flex-direction: column; align-items: stretch; } .doc-ring { align-self: center; }
+  .doc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Link map */
+.lk-panel { right: 12px; top: 12px; width: 340px; max-height: calc(100% - 24px); overflow-y: auto; }
+.lk-legend { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.lk-key { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.lk-swatch { width: 22px; height: 4px; border-radius: 2px; background: var(--text-3); }
+.lk-spofs { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.lk-spof { display: flex; justify-content: space-between; align-items: center; text-align: left; border-color: var(--bad);
+  background: var(--bad-bg); }
+.lk-spof span { font-size: 12px; color: var(--text-2); }
+.lk-spof.on { box-shadow: 0 0 0 2px var(--bad); }
+@media (prefers-reduced-motion: reduce) { .doc-ring-fill, .doc-bar > div, .doc-check { transition: none; } }

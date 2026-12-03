@@ -102,11 +102,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     /// Set by Stop Station so any exit code counts as a clean stop.
     var stopRequested = false
     var quitting = false
+    /// When the station last stopped on its own; three in ten minutes means something is really wrong.
+    var autoRestarts: [Date] = []
+    /// Why the app restarted the station, handed to the station so it shows up in its health banner.
+    var restartReason: String?
+    /// True once the station has answered after a start; the watchdog only checks a running station.
+    var stationUp = false
+    var missedChecks = 0
+    var watchdog: Timer?
+    /// Set when the watchdog stops a hung station, so even a clean exit counts as a restart.
+    var watchdogKill = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
         buildMenu()
         buildWindow()
         DispatchQueue.global(qos: .userInitiated).async { self.startStation() }
+        startWatchdog()
+    }
+
+    /// Every 30 s: a station that is running but stopped answering for two minutes is restarted.
+    func startWatchdog() {
+        watchdog = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            guard let self = self, self.stationUp, !self.quitting, let p = self.station, p.isRunning else {
+                self?.missedChecks = 0
+                return
+            }
+            DispatchQueue.global(qos: .utility).async {
+                let ok = self.stationAnswers()
+                DispatchQueue.main.async {
+                    self.missedChecks = ok ? 0 : self.missedChecks + 1
+                    if self.missedChecks >= 4, let p = self.station, p.isRunning {
+                        self.missedChecks = 0
+                        self.stationUp = false
+                        self.restartReason = "The station stopped answering for 2 minutes, so the app restarted it."
+                        self.watchdogKill = true
+                        DispatchQueue.global(qos: .userInitiated).async { stopProcess(p) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The station stopped without being asked. Start it again quietly, unless it keeps happening.
+    func stationDied(_ code: Int32) {
+        let now = Date()
+        autoRestarts = autoRestarts.filter { now.timeIntervalSince($0) < 600 }
+        let reason = restartReason ?? "The station stopped unexpectedly (code \(code)), so the app restarted it."
+        if autoRestarts.count >= 3 {
+            restartReason = nil
+            return fail("The station stopped unexpectedly (code \(code)) and keeps stopping. Details are in the log.",
+                        showLog: true, restart: true)
+        }
+        autoRestarts.append(now)
+        restartReason = reason
+        setStatus("The station stopped. Starting it again…")
+        station = nil
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 2) { self.startStation() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -263,18 +314,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let p = Process()
             p.executableURL = venvDir.appendingPathComponent("bin/notoryx-ops")
             p.arguments = ["--config", configURL.path, "run"]
+            if let why = restartReason {
+                var env = ProcessInfo.processInfo.environment
+                env["NOTORYX_OPS_RESTART_REASON"] = why
+                p.environment = env
+                restartReason = nil
+            }
             p.standardOutput = log
             p.standardError = log
             p.terminationHandler = { [weak self] proc in
                 guard let self = self, !self.quitting else { return }
-                if self.stopRequested || proc.terminationStatus == 0 {
+                self.stationUp = false
+                if self.watchdogKill {
+                    self.watchdogKill = false
+                    DispatchQueue.main.async { self.stationDied(proc.terminationStatus) }
+                } else if self.stopRequested || proc.terminationStatus == 0 {
                     self.stopRequested = false
                     self.stopped()  // Stop station on the Station page, or a clean exit
                 } else if proc.terminationStatus == 75 {
                     self.restartStation(nil)  // the dashboard asked for a restart, e.g. after adding an add-on
                 } else {
-                    self.fail("The station stopped unexpectedly (code \(proc.terminationStatus)). Details are in the log.",
-                              showLog: true, restart: true)
+                    DispatchQueue.main.async { self.stationDied(proc.terminationStatus) }
                 }
             }
             do { try p.run() } catch { return fail("Couldn't start the station: \(error.localizedDescription)") }
@@ -286,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             }
         }
         guard stationAnswers() else { return fail("The station didn't answer. Details are in the log.", showLog: true, restart: true) }
+        stationUp = true
         DispatchQueue.main.async { self.loadDashboard() }
     }
 
@@ -388,6 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc func restartStation(_ sender: Any?) {
+        stationUp = false
         quitting = true
         if let p = station, p.isRunning {
             stopProcess(p)

@@ -92,8 +92,37 @@ jobs:
           path: out/*
           retention-days: 2
 
+  windows:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: parts-linux
+          path: parts
+      - name: Windows app
+        shell: pwsh
+        run: |
+          $V = "${{ needs.build.outputs.version }}"
+          pwsh windows/build-exe.ps1 "parts\notoryx_ops-$V-py3-none-any.whl" out
+          if (-not (Test-Path "out\notoryx-ops-$V-windows.zip")) { throw "No Windows zip was built." }
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          & "dist\NOTORYX Ops.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "The Windows app did not start." }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-windows
+          path: out/*
+          retention-days: 2
+
   collect:
-    needs: [build, mac]
+    needs: [build, mac, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

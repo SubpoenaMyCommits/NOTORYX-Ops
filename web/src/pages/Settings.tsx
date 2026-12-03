@@ -134,7 +134,7 @@ export default function Settings() {
     if (loaded && id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
   }, [loaded]);
 
-  if (!s) return err ? <div className="err">{err}</div> : <div className="empty">Loading…</div>;
+  if (!s) return err ? <div className="err">{err}</div> : <div className="empty loading">Loading…</div>;
   const set = (path: string, value: unknown) => {
     const [a, b] = path.split(".");
     setS((x: S) => ({ ...x, [a]: b ? { ...x[a], [b]: value } : value }));

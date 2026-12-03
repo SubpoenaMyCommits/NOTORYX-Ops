@@ -1,0 +1,82 @@
+/* Finish and motion. Everything here is decoration: colours come from the look's variables,
+   and the block at the end switches all movement off for people who ask for reduced motion. */
+
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-3); border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Sidebar */
+.navicon { width: 16px; height: 16px; flex: none; opacity: 0.75; transition: opacity 0.15s ease, transform 0.2s ease; }
+.side a { position: relative; transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
+.side a:hover .navicon { opacity: 1; transform: scale(1.08); }
+.side a.active .navicon { opacity: 1; }
+.side a:active { transform: scale(0.98); }
+.brand img { filter: drop-shadow(0 0 8px var(--glow)); transition: transform 0.4s ease; }
+.brand:hover img { transform: rotate(-8deg) scale(1.06); }
+
+/* Buttons and fields */
+button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease, box-shadow 0.2s ease; }
+button:not(:disabled):active { transform: translateY(1px) scale(0.985); }
+button.primary { box-shadow: 0 2px 14px -6px var(--accent); }
+button.primary:not(:disabled):hover { box-shadow: 0 4px 22px -6px var(--accent); filter: brightness(1.06); }
+input, select, textarea { transition: border-color 0.15s ease, box-shadow 0.2s ease, background-color 0.3s ease; }
+input:hover, select:hover, textarea:hover { border-color: var(--text-3); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Cards and tiles: a soft top light and a lift on hover */
+.card, .tile {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent), 0 8px 24px -18px #000;
+  backdrop-filter: blur(10px);
+}
+.tile { transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.3s ease; }
+.tile:hover { transform: translateY(-2px); border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent), 0 14px 28px -18px #000, 0 0 0 1px var(--glow); }
+.tile .v { letter-spacing: -0.01em; }
+.top h1 { letter-spacing: -0.01em; }
+tr.click td { transition: background-color 0.12s ease; }
+.pill { font-variant-numeric: tabular-nums; }
+
+/* Pages rise into place when you open them */
+.main:not(.full) > * { animation: page-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.main:not(.full) > *:nth-child(2) { animation-delay: 0.03s; }
+.main:not(.full) > *:nth-child(3) { animation-delay: 0.06s; }
+.main:not(.full) > *:nth-child(4) { animation-delay: 0.09s; }
+.main:not(.full) > *:nth-child(n + 5) { animation-delay: 0.12s; }
+.overlay { animation: fade-in 0.3s ease both; box-shadow: 0 12px 32px -16px #000; }
+@keyframes page-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* The live light breathes while the station is connected */
+.dot.live { position: relative; box-shadow: 0 0 8px var(--ok); }
+.dot.live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--ok); animation: live-ring 2.4s ease-out infinite; }
+@keyframes live-ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.6); opacity: 0; } }
+
+/* Loading: a quiet shimmer in place of bare text */
+.empty.loading { position: relative; overflow: hidden; border-radius: var(--radius); color: var(--text-3); }
+.empty.loading::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--text) 7%, transparent) 50%, transparent 70%);
+  animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* Relay planner: ranked spots */
+.plan-spot { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; margin-top: 6px; background: var(--panel-2); }
+.plan-spot.best { border-color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 25%, transparent); }
+.plan-rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font-size: 11px; font-weight: 700; }
+
+/* Time machine: the slider sits on a strip that shows how busy each moment was */
+.replay { flex-wrap: wrap; row-gap: 6px; }
+.replay-track { position: relative; flex: 1; min-width: 180px; height: 30px; display: flex; align-items: center; }
+.replay-track svg { position: absolute; inset: 2px 0; width: 100%; height: calc(100% - 4px); pointer-events: none; }
+.replay-track rect { fill: var(--line-strong); }
+.replay-track rect.past { fill: var(--accent); opacity: 0.75; }
+.replay-track input[type="range"] { position: relative; width: 100%; margin: 0; background: transparent; padding: 0; border: 0; }
+.replay-clock { display: flex; flex-direction: column; min-width: 128px; line-height: 1.25; }
+.replay-clock .faint { font-size: 11px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .main:not(.full) > *, .overlay, .dot.live::after, .empty.loading::after { animation: none; }
+  .tile, .tile:hover, .side a, .navicon, .brand img, button, button:not(:disabled):active { transition: none; transform: none; }
+}

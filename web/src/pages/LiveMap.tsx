@@ -427,15 +427,63 @@ export default function LiveMap() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Replay: load the last 24 h and step through it.
+  // Time machine: how far back to load, and the stretch of time that is loaded.
+  const SPANS: [number, string][] = [[1, "1 h"], [6, "6 h"], [24, "Day"], [72, "3 days"], [168, "Week"]];
+  const BUCKETS = 96;
+  const [span, setSpan] = useState(24);
+  const [range, setRange] = useState<[number, number]>([0, 0]);
+
+  // Replay: load the chosen stretch of history and step through it.
   useEffect(() => {
     if (mode !== "replay") return;
-    api<ReplayRow[]>("/api/replay?hours=24").then((rows) => {
+    setReplay(null);
+    setPlaying(false);
+    api<ReplayRow[]>(`/api/replay?hours=${span}`).then((rows) => {
+      const now = Date.now() / 1000;
       setReplay(rows);
-      setCursor(rows.length ? rows[0].t : Date.now() / 1000);
+      setRange([now - span * 3600, now]);
+      setCursor(rows.length ? Math.max(now - span * 3600, rows[0].t - 1) : now);
       setFeed([]);
-    });
-  }, [mode]);
+    }).catch(() => setReplay([]));
+  }, [mode, span]);
+
+  // How busy each slice of the replay was, drawn behind the time slider.
+  const busy = useMemo(() => {
+    const [t0, t1] = range;
+    const bins = new Array(BUCKETS).fill(0);
+    if (!replay || t1 <= t0) return bins;
+    for (const r of replay) {
+      const i = Math.floor(((r.t - t0) / (t1 - t0)) * BUCKETS);
+      if (i >= 0 && i < BUCKETS) bins[i] += 1;
+    }
+    const top = Math.max(1, ...bins);
+    return bins.map((b) => b / top);
+  }, [replay, range]);
+
+  function seek(t: number) {
+    setCursor(Math.max(range[0], Math.min(t, range[1])));
+    setFeed([]);
+  }
+  /** Jump to the next (or previous) packet, so quiet stretches don't have to be sat through. */
+  function hop(dir: 1 | -1) {
+    if (!replay?.length) return;
+    const c = cursorRef.current;
+    const next = dir > 0 ? replay.find((r) => r.t > c + 1) : [...replay].reverse().find((r) => r.t < c - 2);
+    if (next) seek(next.t - 1);
+  }
+  useEffect(() => {
+    if (mode !== "replay") return;
+    const keys = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(el.tagName)) return;
+      if (e.key === " ") (e.preventDefault(), setPlaying((p) => !p));
+      else if (e.key === "ArrowRight") hop(1);
+      else if (e.key === "ArrowLeft") hop(-1);
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, replay, range]);
 
   const cursorRef = useRef(cursor);
   cursorRef.current = cursor;
@@ -461,8 +509,9 @@ export default function LiveMap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, speed, mode, replay]);
 
-  const start = replay?.[0]?.t ?? Date.now() / 1000 - 86400;
-  const end = Date.now() / 1000;
+  const start = range[0];
+  const end = Math.max(range[1], cursor);
+  const played = replay ? replay.filter((r) => r.t <= cursor).length : 0;
 
   return (
     <div className="mapwrap">
@@ -543,27 +592,43 @@ export default function LiveMap() {
             <span className="pill ok">Live</span>
             <span className="small muted">Routes animate as packets arrive.</span>
             <span style={{ flex: 1 }} />
-            <button onClick={() => setMode("replay")}>Replay last 24 h</button>
+            <button onClick={() => setMode("replay")}>Time machine</button>
           </>
         ) : (
           <>
-            <button onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause replay" : "Play replay"}>
+            <div className="seg" role="radiogroup" aria-label="How far back to replay">
+              {SPANS.map(([h, l]) => (
+                <button key={h} role="radio" aria-checked={span === h} className={span === h ? "on" : ""} onClick={() => setSpan(h)}>{l}</button>
+              ))}
+            </div>
+            <button onClick={() => hop(-1)} disabled={!replay?.length} aria-label="Previous packet" title="Previous packet (left arrow)">‹</button>
+            <button className="primary" onClick={() => setPlaying((p) => !p)} disabled={!replay?.length}
+              aria-label={playing ? "Pause replay" : "Play replay"} title="Play or pause (space)">
               {playing ? "Pause" : "Play"}
             </button>
-            <input
-              type="range"
-              min={start}
-              max={end}
-              step={1}
-              value={cursor}
-              aria-label="Replay time"
-              onChange={(e) => {
-                setCursor(Number(e.target.value));
-                setFeed([]);
-              }}
-            />
-            <span className="mono small" style={{ minWidth: 120 }}>
+            <button onClick={() => hop(1)} disabled={!replay?.length} aria-label="Next packet" title="Next packet (right arrow)">›</button>
+            <div className="replay-track">
+              <svg viewBox={`0 0 ${BUCKETS} 20`} preserveAspectRatio="none" aria-hidden="true">
+                {busy.map((b, i) => b > 0 && (
+                  <rect key={i} x={i + 0.1} width={0.8} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)}
+                    className={start + ((i + 1) / BUCKETS) * (end - start) <= cursor ? "past" : ""} />
+                ))}
+              </svg>
+              <input
+                key={start}
+                type="range"
+                min={start}
+                max={end}
+                step={1}
+                value={cursor}
+                aria-label="Replay time"
+                aria-valuetext={new Date(cursor * 1000).toLocaleString()}
+                onChange={(e) => seek(Number(e.target.value))}
+              />
+            </div>
+            <span className="mono small replay-clock">
               {new Date(cursor * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+              <span className="faint">{replay == null ? "loading…" : replay.length ? `${played} of ${replay.length} packets` : "nothing heard"}</span>
             </span>
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Replay speed">
               {SPEEDS.map((s) => (

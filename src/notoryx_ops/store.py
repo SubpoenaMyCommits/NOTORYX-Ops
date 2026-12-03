@@ -163,6 +163,12 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
+        # WAL makes NORMAL safe against corruption; it only skips a disk flush per write, which matters on a Pi.
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA temp_store=MEMORY")
+        self.db.execute("PRAGMA cache_size=-16000")  # 16 MB page cache
+        self.db.execute("PRAGMA busy_timeout=5000")
+        self.maintained_at = 0.0
         self._add_missing_columns()
         self.db.executescript(SCHEMA)
         self._migrate()
@@ -269,12 +275,70 @@ class Store:
             r["path"] = json.loads(r["path"])
         return rows
 
-    def prune(self, packet_days: int, history_days: int) -> None:
+    def prune(self, packet_days: int, history_days: int, batch: int = 5000) -> int:
+        """Drop rows older than the retention settings, a batch at a time so pages never wait long.
+
+        Returns how many rows went."""
         now = time.time()
-        self.x("DELETE FROM packets WHERE received_at < ?", (now - packet_days * 86400,))
-        self.x("DELETE FROM messages WHERE received_at < ?", (now - packet_days * 86400,))
-        self.x("DELETE FROM repeater_status WHERE polled_at < ?", (now - history_days * 86400,))
-        self.x("DELETE FROM alerts WHERE resolved_at IS NOT NULL AND resolved_at < ?", (now - history_days * 86400,))
+        jobs = [
+            ("packets", "received_at < ?", now - packet_days * 86400),
+            ("messages", "received_at < ?", now - packet_days * 86400),
+            ("repeater_status", "polled_at < ?", now - history_days * 86400),
+            ("alerts", "resolved_at IS NOT NULL AND resolved_at < ?", now - history_days * 86400),
+        ]
+        gone = 0
+        for table, where, cutoff in jobs:
+            while True:
+                n = self.x(f"DELETE FROM {table} WHERE rowid IN (SELECT rowid FROM {table} WHERE {where} LIMIT ?)",
+                           (cutoff, batch))
+                gone += n
+                if n < batch:
+                    break
+        return gone
+
+    def storage(self) -> dict[str, Any]:
+        """How much room the history takes and how much of it is reusable free space."""
+        def size(p: str) -> int:
+            try:
+                return os.path.getsize(p)
+            except OSError:
+                return 0
+
+        with self._lock:
+            page = self.db.execute("PRAGMA page_size").fetchone()[0]
+            free = self.db.execute("PRAGMA freelist_count").fetchone()[0] * page
+        oldest = self.one("SELECT MIN(received_at) t FROM packets")
+        return {
+            "path": self.path,
+            "db_bytes": size(self.path) if self.path != ":memory:" else 0,
+            "wal_bytes": size(self.path + "-wal") if self.path != ":memory:" else 0,
+            "free_bytes": free,
+            "packets": self.one("SELECT COUNT(*) n FROM packets")["n"],
+            "messages": self.one("SELECT COUNT(*) n FROM messages")["n"],
+            "nodes": self.one("SELECT COUNT(*) n FROM nodes")["n"],
+            "oldest_packet": oldest["t"] if oldest else None,
+            "maintained_at": self.maintained_at or None,
+        }
+
+    def maintain(self, force: bool = False) -> dict[str, Any]:
+        """Tidy the database: fold the write log back in, refresh query plans, and give free space back to the
+        disk when a lot of it piled up. Cheap unless it compacts; runs at most once a day unless forced."""
+        now = time.time()
+        if not force and now - self.maintained_at < 86400:
+            return {"ran": False}
+        info = self.storage()
+        compacted = False
+        with self._lock:
+            self.db.execute("PRAGMA optimize")
+            if self.path != ":memory:" and (force or (info["free_bytes"] > 50 << 20
+                                                       and info["free_bytes"] > info["db_bytes"] * 0.25)):
+                self.db.execute("VACUUM")
+                compacted = True
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self.maintained_at = now
+        after = self.storage()
+        return {"ran": True, "compacted": compacted, "freed_bytes": max(0, info["db_bytes"] + info["wal_bytes"]
+                                                                       - after["db_bytes"] - after["wal_bytes"])}
 
     # ---- nodes ---------------------------------------------------------
     def upsert_node(self, key: str, name, node_type, lat, lon, advert_ts, now, snr, direct_observer=None):

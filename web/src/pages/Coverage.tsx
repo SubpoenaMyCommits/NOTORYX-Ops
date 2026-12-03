@@ -534,9 +534,24 @@ export default function Coverage() {
               <div className="small" style={{ marginTop: 8 }}>
                 <strong>Best spots near the map centre</strong>
                 {sugg.map((s, i) => (
-                  <div key={i} className="row">
-                    <button className="small" onClick={() => setNewSites((x) => (x.length >= 5 ? x : [...x, { lat: s.lat, lon: s.lon }]))}>Try</button>
-                    {fmtHeight(s.elevation_m, units)} high · adds {fmtArea(s.gained_km2, units)}
+                  <div key={i} className={`plan-spot${i === 0 && s.joins_mesh !== false ? " best" : ""}`}>
+                    <div className="row">
+                      <span className="plan-rank" aria-hidden="true">{i + 1}</span>
+                      <span style={{ flex: 1 }}>
+                        <strong>adds {fmtArea(s.gained_km2, units)}</strong> · {fmtHeight(s.elevation_m, units)} high
+                      </span>
+                      {i === 0 && s.joins_mesh !== false && <span className="pill ok">Best pick</span>}
+                      <button className="small" onClick={() => setNewSites((x) => (x.length >= 5 ? x : [...x, { lat: s.lat, lon: s.lon }]))}>Try</button>
+                    </div>
+                    {s.links && (
+                      <div className={s.links.length ? "faint" : "t-warn"}>
+                        {s.links.length
+                          ? `Links to ${s.links.slice(0, 3).map((l: any) => `${l.name} (${fmtDistance(l.distance_m, units)})`).join(", ")}${s.links.length > 3 ? ` and ${s.links.length - 3} more` : ""}`
+                          : s.joins_mesh === false
+                            ? "Can't reach any repeater you have from here. It would need a second relay in between."
+                            : "No repeaters nearby yet, so this would be the first."}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

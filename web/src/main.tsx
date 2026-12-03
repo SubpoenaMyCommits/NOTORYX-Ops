@@ -6,6 +6,7 @@ import "uplot/dist/uPlot.min.css";
 import "@fontsource-variable/sora";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
+import "./polish.css";
 import App from "./App";
 import { restoreTheme } from "./themes";
 

@@ -24,8 +24,10 @@ from . import (
     clusters,
     contactwarn,
     decoder,
+    doctor,
     integrations,
     maps,
+    netgraph,
     netstats,
     pathtrace,
     planning,
@@ -34,6 +36,7 @@ from . import (
     regionlabel,
     relay_attr,
     rfstats,
+    selfcheck,
     settings,
     updates,
     who_repeats,
@@ -290,6 +293,16 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
         st.store.audit("user_remove", {"id": uid})
         return {"ok": True}
 
+    @app.get("/api/doctor")
+    async def mesh_doctor():
+        """Grade the local mesh from the last day of traffic and fleet checks, with what to fix first."""
+        return await asyncio.to_thread(doctor.examine, st.store, cfg.observer_name, dict(st.ingest.counts))
+
+    @app.get("/api/netgraph")
+    async def mesh_graph(hours: int = 24):
+        """Who hears whom, how well, and which nodes the mesh depends on."""
+        return await asyncio.to_thread(netgraph.graph, st.store, max(1, min(int(hours), 24 * 14)))
+
     @app.exception_handler(RadioError)
     async def radio_error(_req, exc: RadioError):
         return JSONResponse({"detail": str(exc)}, status_code=503)
@@ -302,6 +315,23 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     @app.get("/api/station")
     def station_info():
         return st.info()
+
+    @app.get("/api/station/selfcheck")
+    def station_selfcheck():
+        """What's wrong with the station right now, worst first, each with what to do about it."""
+        return selfcheck.report(st)
+
+    @app.get("/api/station/storage")
+    def station_storage():
+        """Database size, free space inside it, and how far back the history goes."""
+        return st.store.storage()
+
+    @app.post("/api/station/compact", dependencies=[Depends(admin)])
+    async def station_compact():
+        """Drop expired history now and give the free space back to the disk."""
+        gone = await asyncio.to_thread(st.store.prune, cfg.packet_retention_days, cfg.fleet_history_days)
+        result = await asyncio.to_thread(st.store.maintain, True)
+        return {**result, "rows_removed": gone, "storage": st.store.storage()}
 
     @app.get("/api/privacy")
     def privacy_flows():

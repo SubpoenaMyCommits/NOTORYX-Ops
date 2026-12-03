@@ -108,6 +108,29 @@ class Planner:
             s.pop("_d")
         return out[:25]
 
+    def suggest(self, lat: float, lon: float, radius_km: float, height_m: float) -> dict[str, Any]:
+        """Best spots for a new relay: most new ground first, but only among spots that can join the mesh.
+
+        A hilltop that adds a lot of area is no use if it can't reach any repeater you have, so each
+        candidate is also checked for a working link to the repeaters nearest to it.
+        """
+        existing = self.repeater_sites(lat, lon, radius_km * 2)
+        cands = self.terrain.suggest(existing, lat, lon, radius_km, height_m, count=6)
+        for c in cands:
+            near = sorted(existing, key=lambda e: distance_m(c["lat"], c["lon"], e["lat"], e["lon"]))[:6]
+            linked = []
+            for e in near:
+                try:
+                    link = self.terrain.profile(c["lat"], c["lon"], height_m, e["lat"], e["lon"], float(e.get("height_m", 10)))
+                except TerrainError:
+                    continue
+                if link["works"]:
+                    linked.append({"name": e.get("name") or "repeater", "distance_m": link["distance_m"]})
+            c["links"] = linked
+            c["joins_mesh"] = bool(linked) or not existing
+        cands.sort(key=lambda c: (not c["joins_mesh"], -c["gained_km2"]))
+        return {"existing": existing, "suggestions": cands[:4]}
+
 
 class Site(BaseModel):
     lat: float = Field(ge=-90, le=90)
@@ -179,8 +202,7 @@ def router(planner: Planner) -> APIRouter:
     @r.get("/suggest")
     def suggest(lat: float, lon: float, radius_km: float = 15, height_m: float | None = None):
         h = planner.cfg.repeater_height_m if height_m is None else max(0, min(height_m, 300))
-        existing = planner.repeater_sites(lat, lon, radius_km * 2)
-        return {"existing": existing, "suggestions": run(planner.terrain.suggest, existing, lat, lon, radius_km, h)}
+        return run(planner.suggest, lat, lon, radius_km, h)
 
     @r.get("/calibration")
     def calibration():

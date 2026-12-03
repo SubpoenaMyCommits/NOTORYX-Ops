@@ -143,7 +143,7 @@ class RadioLink:
                     pass
                 self.mc = None
             await asyncio.sleep(delay)
-            delay = min(delay * 2, 120)
+            delay = min(delay * 2, 30)  # a radio that comes back is picked up within half a minute
 
     async def health(self, max_age: float = 60) -> dict[str, Any]:
         """Battery, firmware, uptime and radio stats of the station radio, asked at most once a minute."""

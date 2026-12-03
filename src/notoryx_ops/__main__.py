@@ -60,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
         cfg.demo = True
         cfg.data_dir = cfg.data_dir / "demo"
         cfg.data_dir.mkdir(parents=True, exist_ok=True)
+    from . import selfcheck
+
+    selfcheck.install(cfg.data_dir)
     host = getattr(args, "host", None) or cfg.host
     port = getattr(args, "port", None) or cfg.port
     if getattr(args, "open", False):
