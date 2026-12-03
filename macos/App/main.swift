@@ -579,8 +579,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         sub("Help", [
             // The public copy on the releases repo; copy docs/USER_GUIDE.md there when it changes.
-            link("\(appName) User Guide", "https://github.com/TheLogsAreScreaming/NOTORYX-Ops-Releases/blob/main/USER_GUIDE.md"),
-            link("Release Notes", "https://github.com/TheLogsAreScreaming/NOTORYX-Ops-Releases/releases"),
+            link("\(appName) User Guide", "https://gitlab.com/notoryx1/notoryx-ops-releases/-/blob/main/USER_GUIDE.md"),
+            link("Release Notes", "https://gitlab.com/notoryx1/notoryx-ops-releases/-/releases"),
             .separator(),
             item("Show Station Log", #selector(showLog(_:)), target: self),
         ])

@@ -1,9 +1,27 @@
 import hashlib
 import io
+import json
 
 import pytest
 
 from notoryx_ops import __version__, updates
+
+BASE = "https://gitlab.com/api/v4/projects/1/packages/generic/notoryx-ops"
+
+
+def api_answer(version, names):
+    """What GitLab's releases API says: an add-on release, the newest app release and an old one."""
+    def links(tag):
+        return [{"name": n, "url": f"https://gitlab.com/x/y/-/releases/{tag}/downloads/{n}",
+                 "direct_asset_url": f"{BASE}/{tag}/{n}"} for n in names]
+    tag = f"v{version}-test.1"
+    return json.dumps([
+        {"tag_name": "meshtastic-addon-v0.1.1", "name": "Meshtastic add-on 0.1.1", "description": ""},
+        {"tag_name": tag, "name": f"NOTORYX Ops {version}", "released_at": "2026-12-02T00:00:00Z",
+         "description": f"Intro\n\n## New in {version}\n- **Big thing.** It works.\n- Small thing",
+         "_links": {"self": f"https://gitlab.com/x/y/-/releases/{tag}"}, "assets": {"links": links(tag)}},
+        {"tag_name": "v0.0.1-test.1", "name": "old", "description": "", "assets": {"links": []}},
+    ])
 
 FEED_TMPL = """<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">

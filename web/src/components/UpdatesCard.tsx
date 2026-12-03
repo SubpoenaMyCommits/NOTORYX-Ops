@@ -105,7 +105,7 @@ export default function UpdatesCard() {
     <div className="card" id="set-updates">
       <h2>Updates and add-ons</h2>
       <div className="small muted" style={{ marginBottom: 10 }}>
-        From the NOTORYX Ops releases page on GitHub. Every download is checked against the release's checksums
+        From the NOTORYX Ops releases page on GitLab. Every download is checked against the release's checksums
         before it is used, and nothing is installed until you press a button.
       </div>
       {err && <div className="err" style={{ marginBottom: 8 }}>{err}</div>}

@@ -50,7 +50,7 @@ FLOWS: tuple[Flow, ...] = (
          False, ("terrain",), lambda c: True, "Used when you open Coverage"),
     Flow("maps", "Base map tiles", "Asks the map tile server for the map squares you look at or download.",
          False, ("maps",), lambda c: True, "Used when a map is on screen"),
-    Flow("updates", "Update check", "Asks GitHub for the newest NOTORYX Ops release. Sends nothing about you.",
+    Flow("updates", "Update check", "Asks GitLab for the newest NOTORYX Ops release. Sends nothing about you.",
          False, ("updates",), lambda c: True, "Admins, every 6 hours"),
 )
 
