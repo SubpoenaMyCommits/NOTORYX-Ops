@@ -160,7 +160,7 @@ release:
     - apk add --no-cache curl python3 -q
     - V=$VERSION
     - |
-      RELEASES_ID=89744506   # notoryx1/notoryx-ops-releases project id
+      RELEASES_ID=89744504   # notoryx1/notoryx-ops-releases project id
       API="https://gitlab.com/api/v4"
 
       upload() {
@@ -192,7 +192,12 @@ release:
 
       PKG_BASE="$API/projects/$RELEASES_ID/packages/generic/notoryx-ops/v$V"
 
-      for f in out/* mac-out/* win-out/*; do
+      # The app's Update button only offers files listed in SHA256SUMS.
+      mkdir -p all
+      cp out/* mac-out/* win-out/* all/
+      (cd all && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+
+      for f in all/*; do
         NAME=$(basename "$f")
         upload "$f" "$NAME"
         link "$NAME" "$PKG_BASE/$NAME"
