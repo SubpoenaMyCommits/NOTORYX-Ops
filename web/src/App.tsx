@@ -103,7 +103,7 @@ function Dashboard() {
           <LookButton />
           <div style={{ marginTop: 8 }}>{info?.name || "Station"}</div>
           <div>
-            <span className="dot" style={{ background: live ? "var(--ok)" : "var(--bad)" }} />
+            <span className={live ? "dot live" : "dot"} style={{ background: live ? "var(--ok)" : "var(--bad)" }} />
             {live ? "Live" : "Reconnecting"}
             {info?.demo ? " · demo data" : ""}
           </div>
