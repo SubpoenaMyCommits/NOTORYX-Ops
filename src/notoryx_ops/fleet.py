@@ -171,7 +171,8 @@ class Fleet:
                 if self.radio.connected and not self.radio.shared and any(r["enabled"] and not r.get("watch_only") for r in self.store.repeaters()):
                     await self.poll_round()
                 self.alerts.evaluate()
-                self.store.prune(self.cfg.packet_retention_days, self.cfg.fleet_history_days)
+                await asyncio.to_thread(self.store.prune, self.cfg.packet_retention_days, self.cfg.fleet_history_days)
+                await asyncio.to_thread(self.store.maintain)
                 if getattr(self, "field", None):
                     self.field.prune(self.cfg.packet_retention_days)
             except Exception:  # noqa: BLE001

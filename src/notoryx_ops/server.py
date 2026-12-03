@@ -34,6 +34,7 @@ from . import (
     regionlabel,
     relay_attr,
     rfstats,
+    selfcheck,
     settings,
     updates,
     who_repeats,
@@ -302,6 +303,23 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     @app.get("/api/station")
     def station_info():
         return st.info()
+
+    @app.get("/api/station/selfcheck")
+    def station_selfcheck():
+        """What's wrong with the station right now, worst first, each with what to do about it."""
+        return selfcheck.report(st)
+
+    @app.get("/api/station/storage")
+    def station_storage():
+        """Database size, free space inside it, and how far back the history goes."""
+        return st.store.storage()
+
+    @app.post("/api/station/compact", dependencies=[Depends(admin)])
+    async def station_compact():
+        """Drop expired history now and give the free space back to the disk."""
+        gone = await asyncio.to_thread(st.store.prune, cfg.packet_retention_days, cfg.fleet_history_days)
+        result = await asyncio.to_thread(st.store.maintain, True)
+        return {**result, "rows_removed": gone, "storage": st.store.storage()}
 
     @app.get("/api/privacy")
     def privacy_flows():

@@ -7,7 +7,7 @@ import logging
 import time
 from dataclasses import asdict
 
-from . import __version__, settings
+from . import __version__, selfcheck, settings
 from .alerts import Alerts
 from .auth import Auth
 from .channels import parse_channel
@@ -66,6 +66,7 @@ class Station:
 
     async def start(self) -> None:
         loop = asyncio.get_running_loop()
+        loop.set_exception_handler(selfcheck.loop_handler(self.cfg.data_dir))
         if self.demo:
             if not self.store.one("SELECT 1 x FROM packets LIMIT 1"):
                 self.demo.backfill()
