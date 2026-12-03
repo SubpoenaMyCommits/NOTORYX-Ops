@@ -509,8 +509,9 @@ export default function LiveMap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, speed, mode, replay]);
 
-  const start = replay?.[0]?.t ?? Date.now() / 1000 - 86400;
-  const end = Date.now() / 1000;
+  const start = range[0];
+  const end = Math.max(range[1], cursor);
+  const played = replay ? replay.filter((r) => r.t <= cursor).length : 0;
 
   return (
     <div className="mapwrap">

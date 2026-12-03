@@ -82,6 +82,7 @@ function Dashboard() {
             <div className="navhead" id={`nav-${group}`}>{group}</div>
             {items.map(([to, label]) => (
               <NavLink key={to} to={to} end={to === "/"}>
+                <NavIcon to={to} />
                 {label}
                 {to === "/alerts" && open && open.length > 0 && <span className="count pill warn">{open.length}</span>}
               </NavLink>

@@ -202,8 +202,7 @@ def router(planner: Planner) -> APIRouter:
     @r.get("/suggest")
     def suggest(lat: float, lon: float, radius_km: float = 15, height_m: float | None = None):
         h = planner.cfg.repeater_height_m if height_m is None else max(0, min(height_m, 300))
-        existing = planner.repeater_sites(lat, lon, radius_km * 2)
-        return {"existing": existing, "suggestions": run(planner.terrain.suggest, existing, lat, lon, radius_km, h)}
+        return run(planner.suggest, lat, lon, radius_km, h)
 
     @r.get("/calibration")
     def calibration():
