@@ -1,6 +1,7 @@
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApi, useConnected } from "./api";
 import { LookButton } from "./components/ThemePicker";
+import HealthBanner from "./components/HealthBanner";
 import LiveMap from "./pages/LiveMap";
 import Packets from "./pages/Packets";
 import Nodes from "./pages/Nodes";
@@ -106,6 +107,7 @@ function Dashboard() {
         </div>
       </nav>
       <main className={full ? "main full" : "main"}>
+        <HealthBanner />
         <Routes>
           <Route path="/" element={<LiveMap />} />
           <Route path="/packets" element={<Packets />} />

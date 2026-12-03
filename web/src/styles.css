@@ -318,3 +318,26 @@ a.btn:hover { border-color: var(--text-3); }
 .kiosk-map { flex: 1; min-height: 0; }
 .kiosk-dim { position: fixed; inset: 0; background: #000; pointer-events: none; transition: opacity 1.5s; z-index: 30; }
 @media (prefers-reduced-motion: reduce) { .kiosk-dim { transition: none; } }
+
+/* Station health banner: one line per problem, worst first */
+.health { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.main.full .health { margin: 10px 12px 0; position: relative; z-index: 5; }
+.health-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px); animation: health-in 0.25s ease-out; }
+.health-row.bad { border-color: var(--bad); background: var(--bad-bg); }
+.health-row.warn { border-color: var(--warn); background: var(--warn-bg); }
+.health-row.info { background: var(--info-bg); }
+.health-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--info); }
+.health-row.bad .health-dot { background: var(--bad); box-shadow: 0 0 0 0 var(--bad); animation: health-pulse 1.8s infinite; }
+.health-row.warn .health-dot { background: var(--warn); }
+.health-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; }
+.health-text span { color: var(--text-2); }
+.health-act { font-size: 12px; white-space: nowrap; color: var(--accent); text-decoration: none; border: 1px solid var(--line-strong);
+  border-radius: 99px; padding: 2px 10px; }
+.health-act:hover { border-color: var(--accent); }
+.health-x { border: none; background: none; font-size: 18px; line-height: 1; padding: 0 4px; color: var(--text-3); }
+.health-x:hover { color: var(--text); }
+@keyframes health-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes health-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 60%, transparent); }
+  70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .health-row, .health-row.bad .health-dot { animation: none; } }
