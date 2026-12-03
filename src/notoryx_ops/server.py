@@ -24,8 +24,10 @@ from . import (
     clusters,
     contactwarn,
     decoder,
+    doctor,
     integrations,
     maps,
+    netgraph,
     netstats,
     pathtrace,
     planning,
@@ -290,6 +292,16 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
         auth.remove_user(uid)
         st.store.audit("user_remove", {"id": uid})
         return {"ok": True}
+
+    @app.get("/api/doctor")
+    async def mesh_doctor():
+        """Grade the local mesh from the last day of traffic and fleet checks, with what to fix first."""
+        return await asyncio.to_thread(doctor.examine, st.store, cfg.observer_name, dict(st.ingest.counts))
+
+    @app.get("/api/netgraph")
+    async def mesh_graph(hours: int = 24):
+        """Who hears whom, how well, and which nodes the mesh depends on."""
+        return await asyncio.to_thread(netgraph.graph, st.store, max(1, min(int(hours), 24 * 14)))
 
     @app.exception_handler(RadioError)
     async def radio_error(_req, exc: RadioError):
