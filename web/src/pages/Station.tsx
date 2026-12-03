@@ -7,7 +7,7 @@ const STATE: Record<string, string> = { connected: "ok", connecting: "warn", dis
 export default function Station() {
   const { data: s, error } = useApi<any>("/api/station", 5000);
   if (error) return <div className="err">{error}</div>;
-  if (!s) return <div className="empty">Loading…</div>;
+  if (!s) return <div className="empty loading">Loading…</div>;
   const r = s.radio;
   return (
     <>

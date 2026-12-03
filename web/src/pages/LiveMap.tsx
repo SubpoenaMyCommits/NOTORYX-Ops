@@ -427,15 +427,63 @@ export default function LiveMap() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Replay: load the last 24 h and step through it.
+  // Time machine: how far back to load, and the stretch of time that is loaded.
+  const SPANS: [number, string][] = [[1, "1 h"], [6, "6 h"], [24, "Day"], [72, "3 days"], [168, "Week"]];
+  const BUCKETS = 96;
+  const [span, setSpan] = useState(24);
+  const [range, setRange] = useState<[number, number]>([0, 0]);
+
+  // Replay: load the chosen stretch of history and step through it.
   useEffect(() => {
     if (mode !== "replay") return;
-    api<ReplayRow[]>("/api/replay?hours=24").then((rows) => {
+    setReplay(null);
+    setPlaying(false);
+    api<ReplayRow[]>(`/api/replay?hours=${span}`).then((rows) => {
+      const now = Date.now() / 1000;
       setReplay(rows);
-      setCursor(rows.length ? rows[0].t : Date.now() / 1000);
+      setRange([now - span * 3600, now]);
+      setCursor(rows.length ? Math.max(now - span * 3600, rows[0].t - 1) : now);
       setFeed([]);
-    });
-  }, [mode]);
+    }).catch(() => setReplay([]));
+  }, [mode, span]);
+
+  // How busy each slice of the replay was, drawn behind the time slider.
+  const busy = useMemo(() => {
+    const [t0, t1] = range;
+    const bins = new Array(BUCKETS).fill(0);
+    if (!replay || t1 <= t0) return bins;
+    for (const r of replay) {
+      const i = Math.floor(((r.t - t0) / (t1 - t0)) * BUCKETS);
+      if (i >= 0 && i < BUCKETS) bins[i] += 1;
+    }
+    const top = Math.max(1, ...bins);
+    return bins.map((b) => b / top);
+  }, [replay, range]);
+
+  function seek(t: number) {
+    setCursor(Math.max(range[0], Math.min(t, range[1])));
+    setFeed([]);
+  }
+  /** Jump to the next (or previous) packet, so quiet stretches don't have to be sat through. */
+  function hop(dir: 1 | -1) {
+    if (!replay?.length) return;
+    const c = cursorRef.current;
+    const next = dir > 0 ? replay.find((r) => r.t > c + 1) : [...replay].reverse().find((r) => r.t < c - 2);
+    if (next) seek(next.t - 1);
+  }
+  useEffect(() => {
+    if (mode !== "replay") return;
+    const keys = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(el.tagName)) return;
+      if (e.key === " ") (e.preventDefault(), setPlaying((p) => !p));
+      else if (e.key === "ArrowRight") hop(1);
+      else if (e.key === "ArrowLeft") hop(-1);
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, replay, range]);
 
   const cursorRef = useRef(cursor);
   cursorRef.current = cursor;

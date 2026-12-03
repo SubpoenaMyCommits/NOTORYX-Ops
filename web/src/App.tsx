@@ -3,6 +3,7 @@ import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApi, useConnected } from "./api";
 import { LookButton } from "./components/ThemePicker";
 import HealthBanner from "./components/HealthBanner";
+import NavIcon from "./components/NavIcon";
 import SetupWizard, { setupDone } from "./components/SetupWizard";
 import LiveMap from "./pages/LiveMap";
 import Packets from "./pages/Packets";

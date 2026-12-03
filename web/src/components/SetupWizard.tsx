@@ -73,7 +73,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
           <button className="health-x" aria-label="Close setup" onClick={() => finish()}>×</button>
         </div>
         {err && <div className="note err-note" role="alert">{err}</div>}
-        {!s && !err && <div className="empty">Loading…</div>}
+        {!s && !err && <div className="empty loading">Loading…</div>}
 
         {s && step === 0 && (
           <div className="wiz-body">

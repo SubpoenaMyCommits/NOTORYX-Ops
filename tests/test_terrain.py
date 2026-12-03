@@ -198,7 +198,11 @@ def test_terrain_api(tmp_path):
         assert reps and all(r["name"].startswith("Demo") for r in reps)
         w = c.post("/api/terrain/what-if", json={"new": [{"lat": 44.3, "lon": -72.55}], "radius_km": 5}).json()
         assert "gained_km2" in w and len(w["sites"]) > 1
-        assert c.get("/api/terrain/suggest?lat=44.26&lon=-72.58&radius_km=5").json()["suggestions"]
+        sug = c.get("/api/terrain/suggest?lat=44.26&lon=-72.58&radius_km=5").json()["suggestions"]
+        assert sug and all("links" in x and "joins_mesh" in x for x in sug)
+        # spots that can reach a repeater are listed before ones that can't
+        joins = [x["joins_mesh"] for x in sug]
+        assert joins == sorted(joins, reverse=True)
         cal = c.post("/api/terrain/calibrate").json()
         assert "offset_db" in cal
         assert c.get("/api/terrain/calibration").json()["at"]

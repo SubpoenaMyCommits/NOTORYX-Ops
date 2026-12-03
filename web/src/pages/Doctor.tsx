@@ -68,7 +68,7 @@ function Ring({ score, grade }: { score: number | null; grade: string | null }) 
 export default function Doctor() {
   const { data: r, error, reload } = useApi<Report>("/api/doctor", 5 * 60 * 1000);
   if (error) return <div className="err">{error}</div>;
-  if (!r) return <div className="empty">Examining the mesh…</div>;
+  if (!r) return <div className="empty loading">Examining the mesh…</div>;
   const g = r.graph;
   return (
     <>
