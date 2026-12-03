@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useApi, useConnected } from "./api";
 import { LookButton } from "./components/ThemePicker";
 import HealthBanner from "./components/HealthBanner";
+import SetupWizard, { setupDone } from "./components/SetupWizard";
 import LiveMap from "./pages/LiveMap";
 import Packets from "./pages/Packets";
 import Nodes from "./pages/Nodes";
@@ -18,12 +20,14 @@ import Field from "./pages/Field";
 import Survey from "./pages/Survey";
 import PublicMap from "./pages/PublicMap";
 import Reach from "./pages/Reach";
+import Doctor from "./pages/Doctor";
+import Links from "./pages/Links";
 import Kiosk, { batteryPercent } from "./pages/Kiosk";
 import { signOut, useMe } from "./auth";
 
 const NAV: [string, [string, string][]][] = [
   ["Live", [["/", "Live map"], ["/packets", "Packets"], ["/nodes", "Nodes"], ["/channels", "Channels"]]],
-  ["Network", [["/observers", "Observers"], ["/coverage", "Coverage"], ["/analytics", "Analytics"], ["/reach", "Reach"], ["/field", "Field work"]]],
+  ["Network", [["/doctor", "Mesh Doctor"], ["/links", "Link map"], ["/observers", "Observers"], ["/coverage", "Coverage"], ["/analytics", "Analytics"], ["/reach", "Reach"], ["/field", "Field work"]]],
   ["Fleet", [["/fleet", "My fleet"], ["/alerts", "Alerts"]]],
   ["System", [["/station", "Station"], ["/kiosk", "Kiosk screen"], ["/settings", "Settings"]]],
 ];
@@ -50,8 +54,21 @@ function Dashboard() {
   const battery = batteryPercent(health?.battery_mv);
   const { data: upd } = useApi<any>(me?.is_admin ? "/api/updates" : null, 6 * 3600 * 1000);
   const update = upd?.newer ? upd.latest?.version : null;
+  const [wizard, setWizard] = useState(false);
+  const asked = useRef(false);
+  // A brand-new station (no radio, no feeds) opens the setup guide once. Station › Setup guide opens it again.
+  useEffect(() => {
+    if (asked.current || !info || !me) return;
+    asked.current = true;
+    if (me.is_admin && !setupDone() && !info.demo && info.radio?.transport === "none" && (info.mqtt || []).length === 0) setWizard(true);
+  }, [info, me]);
+  useEffect(() => {
+    const open = () => setWizard(true);
+    window.addEventListener("notoryx-setup", open);
+    return () => window.removeEventListener("notoryx-setup", open);
+  }, []);
   const loc = useLocation();
-  const full = loc.pathname === "/" || loc.pathname === "/coverage";
+  const full = loc.pathname === "/" || loc.pathname === "/coverage" || loc.pathname === "/links";
   return (
     <div className="shell">
       <nav className="side" aria-label="Pages">
@@ -118,6 +135,8 @@ function Dashboard() {
           <Route path="/coverage" element={<Coverage />} />
           <Route path="/field" element={<Field />} />
           <Route path="/reach" element={<Reach />} />
+          <Route path="/doctor" element={<Doctor />} />
+          <Route path="/links" element={<Links />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/station" element={<Station />} />
@@ -125,6 +144,7 @@ function Dashboard() {
           <Route path="*" element={<div className="empty">That page doesn't exist.</div>} />
         </Routes>
       </main>
+      {wizard && <SetupWizard onClose={() => setWizard(false)} />}
     </div>
   );
 }

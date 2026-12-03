@@ -15,6 +15,7 @@ export default function Station() {
         <h1>Station</h1>
         <span className="muted">{s.name} · v{s.version}</span>
         <span style={{ flex: 1 }} />
+        <button onClick={() => window.dispatchEvent(new Event("notoryx-setup"))}>Setup guide</button>
         <button
           className="danger"
           onClick={() => {
