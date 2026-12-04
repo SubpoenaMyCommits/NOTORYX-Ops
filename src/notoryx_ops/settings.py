@@ -15,7 +15,7 @@ TRANSPORTS = ("none", "serial", "ble", "tcp")
 RESTART_FIELDS = ("host", "port")
 
 # Secret fields: never sent to the browser. On save, None keeps the value, "" clears it.
-SECRETS = ("admin_token", "discord_webhook", "webhook_secret", "metrics_token", "ha_password", "pg_dsn", "stats_push_token")
+SECRETS = ("admin_token", "discord_webhook", "webhook_secret", "metrics_token", "ha_password", "pg_dsn", "stats_push_token", "linked_code")
 
 
 # Settings page key -> Config attribute for the [terrain] block.
@@ -57,6 +57,7 @@ def public_view(cfg: Config) -> dict[str, Any]:
             for m in cfg.mqtt
         ],
         "share": {"enabled": cfg.share_enabled, "port": cfg.share_port},
+        "linked": {"enabled": cfg.linked_enabled, "code_set": bool(cfg.linked_code), "relay_url": cfg.linked_url},
         "terrain": {k: getattr(cfg, a) for k, a in TERRAIN_FIELDS.items()},
         "integrations": {
             "metrics_token_set": bool(cfg.metrics_token), "public_map": cfg.public_map, "public_title": cfg.public_title,
@@ -170,6 +171,20 @@ def apply_changes(cfg: Config, data: dict[str, Any]) -> list[str]:
             new["webhook_secret"] = _text(al["webhook_secret"], "Webhook secret", 200)
         if al.get("radio_lost_minutes") is not None:
             new["radio_lost_minutes"] = _num(al["radio_lost_minutes"], 0, 1440, "Radio lost after minutes")
+    ln = data.get("linked") or {}
+    if ln:
+        from . import linked
+
+        if ln.get("group_code") is not None:
+            new["linked_code"] = linked.clean_code(ln["group_code"]) if ln["group_code"] else ""
+        if "relay_url" in ln:
+            new["linked_url"] = _url(ln["relay_url"], "Relay address") or linked.DEFAULT_URL
+            if not new["linked_url"].startswith("https://"):
+                raise ValueError("The relay address must start with https://.")
+        if "enabled" in ln:
+            new["linked_enabled"] = bool(ln["enabled"])
+        if new.get("linked_enabled", cfg.linked_enabled) and not new.get("linked_code", cfg.linked_code):
+            raise ValueError("Linked stations needs a group code. Create a group or join one first.")
     sh = data.get("share") or {}
     if sh:
         if "enabled" in sh:
@@ -319,6 +334,11 @@ def to_toml(cfg: Config) -> str:
         f"webhook_url = {_q(cfg.webhook_url)}",
         f"webhook_secret = {_q(cfg.webhook_secret)}",
         f"radio_lost_minutes = {float(cfg.radio_lost_minutes)}",
+        "",
+        "[linked]",
+        f"enabled = {str(bool(cfg.linked_enabled)).lower()}",
+        f"group_code = {_q(cfg.linked_code)}",
+        f"relay_url = {_q(cfg.linked_url)}",
         "",
         "[share]",
         f"enabled = {str(bool(cfg.share_enabled)).lower()}",

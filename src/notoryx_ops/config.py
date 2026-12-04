@@ -76,6 +76,14 @@ webhook_secret = ""
 # Alert when the station's own radio has been disconnected this many minutes. 0 = off.
 radio_lost_minutes = 5
 
+[linked]
+# Linked stations: pool fleet health (battery, forecast, clock, last check) with other stations
+# that hold the same group code. Encrypted on this station before it leaves; passwords, keys,
+# positions and messages are never sent. Set it up on the Linked stations page.
+enabled = false
+group_code = ""
+relay_url = "https://stats.meshmayhem.org"
+
 [share]
 # Let one app on your local network use the station radio over TCP (MeshCore companion protocol).
 # Not 5000: macOS uses that for AirPlay Receiver.
@@ -192,6 +200,9 @@ class Config:
     radio_lost_minutes: float = 5
     mqtt: list[MqttSource] = field(default_factory=list)
     share_enabled: bool = False
+    linked_enabled: bool = False
+    linked_code: str = ""
+    linked_url: str = "https://stats.meshmayhem.org"
     share_host: str = "0.0.0.0"
     share_port: int = 5050
     terrain_source: str = "glo90"
@@ -256,6 +267,7 @@ def load(path: Path | None = None) -> Config:
     fl, al = raw.get("fleet", {}), raw.get("alerts", {})
     tr = raw.get("terrain", {})
     sh = raw.get("share", {})
+    ln = raw.get("linked", {})
     ig, ha, pg = raw.get("integrations", {}), raw.get("homeassistant", {}), raw.get("postgres", {})
     data_dir = Path(st.get("data_dir", "data")).expanduser()
     if not data_dir.is_absolute():
@@ -291,6 +303,9 @@ def load(path: Path | None = None) -> Config:
         webhook_secret=al.get("webhook_secret", ""),
         radio_lost_minutes=float(al.get("radio_lost_minutes", 5)),
         share_enabled=bool(sh.get("enabled", False)),
+        linked_enabled=bool(ln.get("enabled", False)),
+        linked_code=str(ln.get("group_code", "")),
+        linked_url=str(ln.get("relay_url", "") or "https://stats.meshmayhem.org"),
         share_host=str(sh.get("host", "0.0.0.0")),
         share_port=int(sh.get("port", 5050)),
         mqtt=[MqttSource(**m) for m in raw.get("mqtt", [])],

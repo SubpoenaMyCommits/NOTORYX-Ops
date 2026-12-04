@@ -26,6 +26,7 @@ from . import (
     decoder,
     doctor,
     integrations,
+    linked,
     maps,
     netgraph,
     netstats,
@@ -98,6 +99,10 @@ class RepeaterPatch(BaseModel):
     enabled: bool | None = None
     watch_only: bool | None = None
     battery_type: str | None = Field(default=None, max_length=12)
+
+
+class LinkedJoin(BaseModel):
+    code: str = Field(min_length=16, max_length=80)
 
 
 class BulkIn(BaseModel):
@@ -990,6 +995,48 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     @app.get("/api/fleet/battery-types")
     def battery_types():
         return battery.KINDS
+
+    # ---- linked stations -------------------------------------------------------
+    @app.get("/api/linked")
+    def linked_view():
+        return st.linked.view()
+
+    @app.get("/api/linked/code", dependencies=[Depends(admin)])
+    def linked_code():
+        """The group code, for passing on to the next station. Admins only."""
+        return {"code": cfg.linked_code}
+
+    @app.post("/api/linked/create", dependencies=[Depends(admin)])
+    async def linked_create():
+        code = linked.new_code()
+        await st.apply_settings({"linked": {"group_code": code, "enabled": True}})
+        await st.linked.sync()
+        return {"code": code, **st.linked.info()}
+
+    @app.post("/api/linked/join", dependencies=[Depends(admin)])
+    async def linked_join(body: LinkedJoin):
+        await st.apply_settings({"linked": {"group_code": body.code, "enabled": True}})
+        await st.linked.sync()
+        return st.linked.info()
+
+    @app.post("/api/linked/leave", dependencies=[Depends(admin)])
+    async def linked_leave():
+        """Remove this station's summary from the relay and forget the group code."""
+        if st.linked.ready:
+            try:
+                await asyncio.to_thread(st.linked.leave_once)
+            except Exception:  # noqa: BLE001, S110 (the relay drops it after two days anyway)
+                pass
+        await st.apply_settings({"linked": {"enabled": False, "group_code": ""}})
+        return st.linked.info()
+
+    @app.post("/api/linked/sync", dependencies=[Depends(operator)])
+    async def linked_sync():
+        if not st.linked.ready:
+            raise HTTPException(400, "Linked stations is off.")
+        st.linked.last_sent = None
+        await st.linked.sync()
+        return st.linked.info()
 
     @app.get("/api/fleet/bulk/settings")
     def bulk_settings():

@@ -99,6 +99,32 @@ Two optional switches send numbers for public pages. Both are off until you turn
 - **7-day totals** sends 7-day counts (repeaters, nodes, countries, links) to a stats relay every 15 minutes, with a short key prefix and a country code per node. It needs the relay's address and a token from the relay owner. No names, positions, messages or fleet data are sent, and ignored nodes are left out.
 - **Live activity** adds what your station radio hears to the "NOTORYX network" numbers on meshmayhem.org. While it is on, the station sends sentinel.meshmayhem.org one summary every 5 minutes with radio traffic: how many packets it heard, the best signal, the most hops and a short scrambled ID for each node whose advert it heard, so a node heard by several stations is counted once. No message text, names, keys or positions are sent, and nothing names your station or its radio, but the server sees your internet address. It keeps a scrambled form of that address for a day to limit how often one address can send, and the summaries for 30 days. Packets from MQTT feeds and the station radio's own packets are not counted. A summary that can't be sent is dropped; only its node IDs wait for the next one. Turning the feature off stops sending and drops anything not yet sent. In the settings file it is `network_share` under `[integrations]`.
 
+## Batteries and clocks
+
+**My fleet** shows an outlook for every repeater's battery, worked out from its voltage history:
+
+- **About N h left** or **N days left**: the battery is draining, and this is when it runs out at the current rate.
+- **Recharges daily**: a solar repeater that climbs back every day and holds through the night.
+- **Nights getting lower**: it still recharges, but each night ends lower than the last. The time shown is when it stops making it through the night.
+- **Not recharging**: it used to climb every day and has not for two days. Check the panel, its cable and the charge controller.
+- **Learning**: a forecast needs about a day of readings.
+
+An alert goes out when a forecast drops under **Warn before a battery runs out** (48 hours unless you change it in **Settings → Fleet**), and when a solar repeater stops recharging. Pick the battery type for each repeater in its panel on My fleet: Li-ion or LiPo, LiFePO4, or something else (no forecast).
+
+Forecasts come from voltage alone, so treat them as early warnings and not as a fuel gauge. Cold weather and heavy traffic drain a battery faster, and a LiFePO4 cell holds nearly the same voltage for most of its charge, so its forecast is rougher.
+
+**Clocks.** Every advert carries the sender's own time. The station compares it with its own clock when it hears the advert, which costs no airtime, and shows repeaters whose clock is off. Other nodes can ignore adverts and messages from a repeater with a wrong clock. For a repeater you own, **Sync clock** in its panel logs in and sends `clock sync`. Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen. If nearly every repeater looks wrong, check the date and time on the station computer.
+
+## Linked stations
+
+Stations run by different people can pool what they know about repeaters. A repeater your station can't reach shows up with the reading from a station that can, and everyone gets one list of every repeater with its battery, outlook and clock.
+
+1. On one station, open **Linked stations** and choose **Create a group**. It shows a group code.
+2. Give the code to the people who run the other stations. They open **Linked stations**, paste it under **Join a group** and choose **Join**.
+3. Each station sends a summary of its fleet every 15 minutes and reads the others' every 5.
+
+What is shared: repeater names and keys, battery, forecast, clock, firmware and check times. Never shared: admin passwords, channel keys, positions, notes or messages. The summary is encrypted on your computer with a key made from the group code, so the relay that passes it along (stats.meshmayhem.org unless you change `relay_url`) can't read it and can't tell who is in a group. Anyone who has the code can read the group's summaries and add their own, so share it only with people you trust. A group holds up to 12 stations. A station that stops sending drops out after 2 days. **Leave group** removes your summary and forgets the code.
+
 ## Observer messages over MQTT
 
 The station reads JSON messages with the raw packet in `raw` (or `hex`, `payload`, `data`, `packet`), and optional `SNR`, `RSSI`, `origin` and `origin_id`. Plain hex message bodies work too. Messages marked `"direction": "tx"` are skipped. The default topic filter is `meshcore/+/+/packets`.

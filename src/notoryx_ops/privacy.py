@@ -42,6 +42,11 @@ FLOWS: tuple[Flow, ...] = (
          "Every 5 minutes: packets heard, best signal, most hops and short scrambled node ids. No names, messages, "
          "keys or positions.",
          True, ("netshare",), lambda c: c.network_share_enabled, "Settings › Share with meshmayhem.org"),
+    Flow("linked", "Linked stations",
+         "Every 15 minutes: your fleet's repeater names and keys, battery, forecast, clock, firmware and check times, "
+         "to stations that hold your group code. Encrypted on this computer first, so the relay can't read it. "
+         "No passwords, channel keys, positions, notes or messages.",
+         True, ("linked",), lambda c: c.linked_enabled and bool(c.linked_code), "Linked stations page"),
     Flow("public_map", "Public map", "Repeater names and rounded positions to anyone who opens /public.",
          True, (), lambda c: c.public_map, "Settings › Public map"),
     Flow("share", "Radio sharing", "Lets one app on your network use the station radio over TCP.",

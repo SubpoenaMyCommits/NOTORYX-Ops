@@ -10,6 +10,7 @@ import Packets from "./pages/Packets";
 import Nodes from "./pages/Nodes";
 import Channels from "./pages/Channels";
 import Fleet from "./pages/Fleet";
+import Linked from "./pages/Linked";
 import Observers from "./pages/Observers";
 import Coverage from "./pages/Coverage";
 import Analytics from "./pages/Analytics";
@@ -29,7 +30,7 @@ import { signOut, useMe } from "./auth";
 const NAV: [string, [string, string][]][] = [
   ["Live", [["/", "Live map"], ["/packets", "Packets"], ["/nodes", "Nodes"], ["/channels", "Channels"]]],
   ["Network", [["/doctor", "Mesh Doctor"], ["/links", "Link map"], ["/observers", "Observers"], ["/coverage", "Coverage"], ["/analytics", "Analytics"], ["/reach", "Reach"], ["/field", "Field work"]]],
-  ["Fleet", [["/fleet", "My fleet"], ["/alerts", "Alerts"]]],
+  ["Fleet", [["/fleet", "My fleet"], ["/linked", "Linked stations"], ["/alerts", "Alerts"]]],
   ["System", [["/station", "Station"], ["/kiosk", "Kiosk screen"], ["/settings", "Settings"]]],
 ];
 
@@ -133,6 +134,7 @@ function Dashboard() {
           <Route path="/nodes" element={<Nodes />} />
           <Route path="/channels" element={<Channels />} />
           <Route path="/fleet" element={<Fleet />} />
+          <Route path="/linked" element={<Linked />} />
           <Route path="/observers" element={<Observers />} />
           <Route path="/coverage" element={<Coverage />} />
           <Route path="/field" element={<Field />} />
