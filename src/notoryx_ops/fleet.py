@@ -101,7 +101,9 @@ class Fleet:
         return rid
 
     def update(self, rid: int, **fields: Any) -> None:
-        allowed = {k: v for k, v in fields.items() if k in ("name", "password", "notes", "enabled", "watch_only") and v is not None}
+        allowed = {k: v for k, v in fields.items() if k in ("name", "password", "notes", "enabled", "watch_only", "battery_type") and v is not None}
+        if "battery_type" in allowed and allowed["battery_type"] not in battery.KINDS:
+            raise ValueError("Unknown battery type.")
         if not allowed:
             return
         sets = ", ".join(f"{k} = ?" for k in allowed)

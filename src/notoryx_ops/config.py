@@ -76,6 +76,14 @@ webhook_secret = ""
 # Alert when the station's own radio has been disconnected this many minutes. 0 = off.
 radio_lost_minutes = 5
 
+[linked]
+# Linked stations: pool fleet health (battery, forecast, clock, last check) with other stations
+# that hold the same group code. Encrypted on this station before it leaves; passwords, keys,
+# positions and messages are never sent. Set it up on the Linked stations page.
+enabled = false
+group_code = ""
+relay_url = "https://stats.meshmayhem.org"
+
 [share]
 # Let one app on your local network use the station radio over TCP (MeshCore companion protocol).
 # Not 5000: macOS uses that for AirPlay Receiver.

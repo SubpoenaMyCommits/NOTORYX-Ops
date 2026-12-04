@@ -59,8 +59,11 @@ function statusOf(r: Rep): [string, string] {
   if (r.watch_only) return r.alerts.find((a) => a.kind === "quiet") ? ["bad", "Quiet"] : r.last_heard ? ["info", "Watching"] : ["plain", "Not heard yet"];
   const sev = (k: string) => r.alerts.find((a) => a.kind === k);
   if (sev("quiet")) return ["bad", "Quiet"];
+  if (sev("battery_dying")) return ["bad", "Battery running out"];
   if (sev("low_battery")) return ["warn", "Low battery"];
+  if (sev("not_recharging")) return ["warn", "Not recharging"];
   if (sev("battery_falling")) return ["warn", "Battery falling"];
+  if (sev("clock_off")) return ["warn", "Clock is off"];
   if (sev("firmware")) return ["info", "Firmware behind"];
   if (r.last_poll && !r.last_poll.ok) return ["warn", "Last poll failed"];
   if (!r.last_ok) return ["plain", "Not polled yet"];

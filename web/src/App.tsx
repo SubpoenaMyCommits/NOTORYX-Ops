@@ -30,7 +30,7 @@ import { signOut, useMe } from "./auth";
 const NAV: [string, [string, string][]][] = [
   ["Live", [["/", "Live map"], ["/packets", "Packets"], ["/nodes", "Nodes"], ["/channels", "Channels"]]],
   ["Network", [["/doctor", "Mesh Doctor"], ["/links", "Link map"], ["/observers", "Observers"], ["/coverage", "Coverage"], ["/analytics", "Analytics"], ["/reach", "Reach"], ["/field", "Field work"]]],
-  ["Fleet", [["/fleet", "My fleet"], ["/alerts", "Alerts"]]],
+  ["Fleet", [["/fleet", "My fleet"], ["/linked", "Linked stations"], ["/alerts", "Alerts"]]],
   ["System", [["/station", "Station"], ["/kiosk", "Kiosk screen"], ["/settings", "Settings"]]],
 ];
 

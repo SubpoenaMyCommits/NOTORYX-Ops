@@ -98,6 +98,11 @@ class RepeaterPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=500)
     enabled: bool | None = None
     watch_only: bool | None = None
+    battery_type: str | None = Field(default=None, max_length=12)
+
+
+class LinkedJoin(BaseModel):
+    code: str = Field(min_length=16, max_length=80)
 
 
 class BulkIn(BaseModel):

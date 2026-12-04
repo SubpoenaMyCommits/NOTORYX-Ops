@@ -17,7 +17,8 @@ from .store import NODE_NOT_IGNORED, PKT_NOT_IGNORED, Store
 
 WINDOW_H = 24
 GRADES = [(90, "A"), (80, "B"), (70, "C"), (60, "D"), (0, "F")]
-WEIGHTS = {"echo": 2, "chatty": 2, "floods": 2, "links": 2, "spof": 3, "fleet": 3, "prefixes": 1, "decode": 1}
+WEIGHTS = {"echo": 2, "chatty": 2, "floods": 2, "links": 2, "spof": 3, "fleet": 3, "batteries": 3, "clocks": 1,
+           "prefixes": 1, "decode": 1}
 
 
 def grade(score: float) -> str:

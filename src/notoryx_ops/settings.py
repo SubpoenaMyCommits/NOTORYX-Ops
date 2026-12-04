@@ -45,6 +45,7 @@ def public_view(cfg: Config) -> dict[str, Any]:
         "fleet": {
             "poll_minutes": cfg.poll_minutes, "stagger_seconds": cfg.stagger_seconds, "quiet_hours": cfg.quiet_hours,
             "low_battery_volts": cfg.low_battery_volts, "expected_firmware": cfg.expected_firmware,
+            "battery_warn_hours": cfg.battery_warn_hours, "clock_warn_minutes": cfg.clock_warn_minutes,
         },
         "alerts": {
             "discord_webhook_set": bool(cfg.discord_webhook), "webhook_url": cfg.webhook_url,

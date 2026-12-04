@@ -27,7 +27,14 @@ REPEATERS = [
     ("Demo Fire Station", -0.05, -0.06),
     ("Demo Hilltop", 0.08, -0.07),
     ("Demo Barn", -0.09, 0.09),
+    ("Demo North Pass", 0.17, 0.02),
 ]
+# Repeaters that reach the station through one gate repeater only, so the link map and
+# Mesh Doctor have single points of failure to show. Gate name -> repeaters behind it.
+SPURS = {
+    "Demo North Pass": [("Demo Lake Cabin", 0.27, -0.04), ("Demo Fire Lookout", 0.31, 0.07), ("Demo Ski Hut", 0.24, 0.13)],
+    "Demo Barn": [("Demo Quarry", -0.19, 0.15), ("Demo River Bridge", -0.22, 0.04)],
+}
 COMPANIONS = ["Demo Hiker", "Demo Truck", "Demo Base", "Demo Kitchen", "Demo Tower Crew", "Demo Field Kit"]
 CHATTER = ["checking in", "anyone copy?", "testing from the trail", "signal is good here", "heading out",
            "repeater check", "weather looks clear", "back at base"]

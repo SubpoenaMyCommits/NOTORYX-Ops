@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS nodes (
   last_advert REAL,
   adverts INTEGER NOT NULL DEFAULT 0,
   best_snr REAL,
-  direct_observers TEXT NOT NULL DEFAULT '[]'
+  direct_observers TEXT NOT NULL DEFAULT '[]',
+  clock_offset_s REAL
 );
 CREATE INDEX IF NOT EXISTS nodes_prefix ON nodes(prefix);
 

@@ -90,6 +90,8 @@ class Alerts:
                     self._raise("battery_falling", subj, "warning", f"{name} battery keeps falling ({v:.2f} V)")
                 else:
                     self._clear("battery_falling", subj)
+                self.check_forecast(rep, v, now)
+            self.check_clock(rep, now)
 
             want = version_tuple(cfg.expected_firmware)
             fw = self.store.one(
