@@ -325,6 +325,8 @@ def to_toml(cfg: Config) -> str:
         f"stagger_seconds = {cfg.stagger_seconds}",
         f"quiet_hours = {float(cfg.quiet_hours)}",
         f"low_battery_volts = {float(cfg.low_battery_volts)}",
+        f"battery_warn_hours = {float(cfg.battery_warn_hours)}",
+        f"clock_warn_minutes = {float(cfg.clock_warn_minutes)}",
         f"expected_firmware = {_q(cfg.expected_firmware)}",
         "",
         "[alerts]",

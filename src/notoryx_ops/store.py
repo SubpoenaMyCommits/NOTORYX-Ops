@@ -200,6 +200,7 @@ class Store:
 
         1 -> 2: the ignored_nodes table, which the schema script above already created.
         2 -> 3: the node_telemetry table, which the schema script above already created.
+        3 -> 4: nodes.clock_offset_s and repeaters.battery_type, added by _add_missing_columns.
         """
         row = self.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
         have = int(row[0]) if row else 0

@@ -187,6 +187,7 @@ class Station:
         self.ha.stop()
         self.pg.stop()
         self.stats_push.stop()
+        self.linked.stop()
         self.net_share.stop()
         for a in self.addons:
             try:

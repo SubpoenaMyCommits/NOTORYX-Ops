@@ -98,7 +98,9 @@ class DemoNetwork:
 
     def advert(self, node: dict[str, Any], hops: int) -> bytes:
         app = decoder.encode_advert_app_data(node["type"], node["name"], node["lat"], node["lon"])
-        payload = node["key"] + struct.pack("<I", int(time.time())) + bytes(64) + app
+        # Demo Hilltop's clock was never set properly, so the clock check has something to show.
+        stamp = int(time.time()) - (3 * 3600 + 420 if node["name"] == "Demo Hilltop" else 0)
+        payload = node["key"] + struct.pack("<I", stamp) + bytes(64) + app
         return decoder.encode_packet(1, 0x04, self._path(hops), payload)
 
     def _path(self, hops: int) -> list[bytes]:

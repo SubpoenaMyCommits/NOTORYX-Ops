@@ -431,7 +431,8 @@ export default function Fleet() {
             {reps.map((r) => {
               const [cls, label] = statusOf(r);
               const mv = r.last_ok?.battery_mv;
-              const pct = battPct(mv);
+              const pct = r.battery?.pct ?? null;
+              const o = outlook(r.battery);
               return (
                 <tr key={r.id} className={`click ${sel === r.id ? "sel" : ""}`} onClick={() => setSel(r.id)}>
                   <td>
