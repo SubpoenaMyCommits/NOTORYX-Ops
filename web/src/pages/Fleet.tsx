@@ -441,7 +441,7 @@ export default function Fleet() {
                   </td>
                   <td><span className={`pill ${cls}`}>{label}</span></td>
                   <td>
-                    {mv ? `${(mv / 1000).toFixed(2)} V` : "—"}
+                    {mv ? `${(mv / 1000).toFixed(2)} V` : "—"}{pct != null ? ` · ${pct}%` : ""}
                     {pct != null && (
                       <div className="bar"><i style={{ width: `${pct}%`, background: pct < 25 ? "var(--bad)" : pct < 50 ? "var(--warn)" : "var(--ok)" }} /></div>
                     )}

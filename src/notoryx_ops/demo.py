@@ -107,6 +107,18 @@ class DemoNetwork:
         live = [r for r in self.repeaters if r is not self.repeaters[0]]
         return [self.rng.choice(live)["key"][:1] for _ in range(hops)]
 
+    def spur_packet(self) -> bytes:
+        """Traffic from behind a gate: it always crosses the gate before the rest of the mesh."""
+        node = self.rng.choice(self.spur)
+        gate = [node["gate"]["key"][:1]] + self._path(self.rng.randint(0, 2))
+        if self.rng.random() < 0.4:
+            app = decoder.encode_advert_app_data(node["type"], node["name"], node["lat"], node["lon"])
+            payload = node["key"] + struct.pack("<I", int(time.time())) + bytes(64) + app
+            return decoder.encode_packet(1, 0x04, gate, payload)
+        sender = self.rng.choice([n for n in self.nodes if n["type"] == 1])
+        payload = encrypt_group_text(PUBLIC_CHANNEL_KEY, int(time.time()), sender["name"], self.rng.choice(CHATTER))
+        return decoder.encode_packet(1, 0x05, [node["key"][:1]] + gate, payload)
+
     def group_text(self) -> bytes:
         sender = self.rng.choice([n for n in self.nodes if n["type"] == 1])
         key = PUBLIC_CHANNEL_KEY if self.rng.random() < 0.5 else hashtag_key("#testing")

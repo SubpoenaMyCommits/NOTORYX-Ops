@@ -348,7 +348,9 @@ class Store:
                                                                        - after["db_bytes"] - after["wal_bytes"])}
 
     # ---- nodes ---------------------------------------------------------
-    def upsert_node(self, key: str, name, node_type, lat, lon, advert_ts, now, snr, direct_observer=None):
+    def upsert_node(self, key: str, name, node_type, lat, lon, advert_ts, now, snr, direct_observer=None,
+                    clock_offset=None):
+        """clock_offset is the advert's own timestamp minus the time it was heard, for adverts heard live."""
         if not valid_position(lat, lon):
             lat = lon = None
         cur = self.one("SELECT * FROM nodes WHERE public_key = ?", (key,))
