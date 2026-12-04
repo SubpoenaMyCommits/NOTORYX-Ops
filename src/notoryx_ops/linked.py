@@ -260,7 +260,7 @@ class LinkedStations:
         key, gid = self._key()
         payload = summary(self.cfg, self._overview(), now)
         self._fetch("PUT", f"{self._base()}/linked/v1/{gid}/{self.station_id}",
-                    json.dumps({"blob": seal(key, payload)}).encode())
+                    json.dumps({"blob": seal(key, payload)}).encode(), self.station_key)
         self.last_sent = now
         return len(payload["repeaters"])
 

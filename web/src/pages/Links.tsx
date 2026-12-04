@@ -160,8 +160,17 @@ export default function Links() {
         },
       })),
     };
+    const plan = {
+      type: "FeatureCollection",
+      features: !planning || !spot ? [] : [
+        { type: "Feature", geometry: { type: "LineString", coordinates: ring(spot, range) }, properties: { kind: "range" } },
+        ...chosen.map((n) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [spot, pos[n.id]] }, properties: { kind: "link" } })),
+        { type: "Feature", geometry: { type: "Point", coordinates: spot }, properties: { kind: "spot", name: "New repeater" } },
+      ],
+    };
     setSrc(m, "lk-lines", lines);
     setSrc(m, "lk-nodes", pts);
+    setSrc(m, "lk-plan", plan);
     if (!m.getLayer("lk-lines")) {
       m.addLayer({ id: "lk-lines", type: "line", source: "lk-lines", layout: { "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": ["get", "width"], "line-opacity": ["get", "op"] } });
@@ -169,8 +178,22 @@ export default function Links() {
         paint: { "circle-radius": ["get", "r"], "circle-color": ["get", "color"], "circle-stroke-color": ["get", "ring"],
           "circle-stroke-width": ["get", "rw"], "circle-opacity": ["get", "op"], "circle-stroke-opacity": ["get", "op"] } });
       m.addLayer({ id: "lk-labels", type: "symbol", source: "lk-nodes", minzoom: 10,
-        layout: { "text-field": ["get", "name"], "text-size": 11, "text-offset": [0, 1.3], "text-anchor": "top" },
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0, 1.3], "text-anchor": "top" },
         paint: { "text-color": t.map.label, "text-halo-color": t.map.halo, "text-halo-width": 1.2 } });
+    }
+    if (!m.getLayer("lk-plan-lines")) {
+      m.addLayer({ id: "lk-plan-lines", type: "line", source: "lk-plan", filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "line-cap": "round" },
+        paint: { "line-color": t.ui.accent, "line-width": ["match", ["get", "kind"], "range", 1.2, 2.5],
+          "line-opacity": ["match", ["get", "kind"], "range", 0.6, 0.95], "line-dasharray": [2, 2] } });
+      m.addLayer({ id: "lk-plan-spot", type: "circle", source: "lk-plan", filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-radius": 9, "circle-color": t.ui.accent, "circle-stroke-color": t.ui.bg, "circle-stroke-width": 3 } });
+      m.addLayer({ id: "lk-plan-label", type: "symbol", source: "lk-plan", filter: ["==", ["geometry-type"], "Point"],
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.4], "text-anchor": "top" },
+        paint: { "text-color": t.map.label, "text-halo-color": t.map.halo, "text-halo-width": 1.4 } });
+    } else {
+      m.setPaintProperty("lk-plan-lines", "line-color", t.ui.accent);
+      m.setPaintProperty("lk-plan-spot", "circle-color", t.ui.accent);
     }
     const all = Object.values(pos);
     if (!fitted.current && all.length > 1) {

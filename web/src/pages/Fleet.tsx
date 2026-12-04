@@ -190,7 +190,10 @@ function History({ rep }: { rep: Rep }) {
     return [{ label: "Transmit airtime (%)", color: currentTheme().chart[2], values: vals }];
   }, [data, look]); // eslint-disable-line react-hooks/exhaustive-deps
   const fails = (data || []).filter((r) => !r.ok);
-  const nb = ok.slice().reverse().find((r) => r.neighbours)?.neighbours as any[] | undefined;
+  // The latest check that listed any neighbours. Older builds stored a missed reply as an empty list.
+  const nbRow = ok.slice().reverse().find((r) => r.neighbours?.length);
+  const nb = nbRow?.neighbours as any[] | undefined;
+  const okShare = data?.length ? Math.round((ok.length / data.length) * 100) : null;
   return (
     <div className="card">
       <h2>

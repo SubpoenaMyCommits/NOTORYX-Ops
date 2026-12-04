@@ -167,3 +167,57 @@ def graph(store: Store, hours: int = 24, now: float | None = None) -> dict[str, 
                     "single_points": len(spof), "observers": len(observers),
                     "reachable": len([r for r in reachable if not r.startswith("obs:")])},
     }
+
+
+CANDIDATE = "candidate"
+
+
+def what_if(store: Store, link_ids: list[str], hours: int = 24, now: float | None = None) -> dict[str, Any]:
+    """What a new repeater would change, if it linked to the nodes given.
+
+    Nothing is saved. The answer is only as good as the links you assume: it trusts that the new repeater
+    really would hear each of them, both ways.
+    """
+    now = now or time.time()
+    nodes, _edges, adj = _build(store, hours, now)
+    wanted = [k for k in dict.fromkeys(link_ids) if k in adj]
+    before, reach_before = _cuts(adj)
+
+    after_adj: dict[str, set[str]] = defaultdict(set, {k: set(v) for k, v in adj.items()})
+    for k in wanted:
+        after_adj[CANDIDATE].add(k)
+        after_adj[k].add(CANDIDATE)
+    after, reach_after = _cuts(after_adj, skip=CANDIDATE) if wanted else (before, reach_before)
+    new_reach = sorted(reach_after - reach_before - {CANDIDATE})
+
+    def name(k: str) -> str:
+        return k[4:] if k.startswith("obs:") else (nodes.get(k) or {}).get("name") or k[:8]
+
+    def at_risk(cuts: dict[str, list[str]]) -> dict[str, set[str]]:
+        risk: dict[str, set[str]] = defaultdict(set)
+        for c, lost in cuts.items():
+            for x in lost:
+                risk[x].add(c)
+        return risk
+
+    risk_before, risk_after = at_risk(before), at_risk(after)
+    gained = sorted((k for k in risk_before if len(risk_after.get(k, ())) < len(risk_before[k])), key=name)
+    points = []
+    for c, lost in sorted(before.items(), key=lambda kv: -len(kv[1])):
+        now_lost = len(after.get(c, ()))
+        points.append({"id": c, "name": name(c), "before": len(lost), "after": now_lost,
+                       "status": "fixed" if now_lost == 0 else "better" if now_lost < len(lost) else "same"})
+    return {
+        "hours": hours,
+        "links": [{"id": k, "name": name(k)} for k in wanted],
+        "unknown_links": len(set(link_ids)) - len(wanted),
+        "single_points_before": len(before),
+        "single_points_after": len(after),
+        "at_risk_before": len(risk_before),
+        "at_risk_after": len(risk_after),
+        "points": points,
+        "gained": [{"id": k, "name": name(k), "safe": k not in risk_after} for k in gained[:60]],
+        "gained_total": len(gained),
+        "newly_reachable": [{"id": k, "name": name(k)} for k in new_reach[:60]],
+        "newly_reachable_total": len(new_reach),
+    }

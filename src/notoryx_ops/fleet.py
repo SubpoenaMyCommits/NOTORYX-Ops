@@ -280,7 +280,7 @@ class Fleet:
         if not rep["password"]:
             raise RadioError("No admin password saved for this repeater.")
         async with self._lock:
-            await self.radio.login(rep["public_key"], rep["password"])
+            await self._login_with_retry(rep["public_key"], rep["password"])
             await asyncio.sleep(AFTER_LOGIN_PAUSE_S)
             reply = await self.radio.command(rep["public_key"], "clock sync")
         ok = "err" not in reply.lower()
