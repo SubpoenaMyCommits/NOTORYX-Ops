@@ -278,6 +278,81 @@ export default function Links() {
             <span className="muted">{focused.cut_off.map((c) => c.name).join(", ")}</span>
           </div>
         )}
+        <div className="flabel" style={{ marginTop: 12 }}>What if I add a repeater?</div>
+        {!planning && (
+          <>
+            <div className="small muted">Try a spot for a new repeater and see who would gain a backup route. Nothing is saved or sent.</div>
+            <button style={{ marginTop: 6 }} onClick={() => (setFocus(null), setPlanning(true))}>Plan a repeater</button>
+          </>
+        )}
+        {planning && (
+          <div className="lk-plan">
+            <div className="row">
+              <span className="small muted">Hears repeaters within</span>
+              <select aria-label="Range of the new repeater" value={range} onChange={(e) => setKm(Number(e.target.value))}>
+                {choices.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <span style={{ flex: 1 }} />
+              <button onClick={stopPlanning}>Done</button>
+            </div>
+            {!spot && <div className="note" role="status">Click the map where the repeater would go.</div>}
+            {spot && inRange.length === 0 && (
+              <div className="small muted">No repeater with a known position is in range of that spot. Try a wider range or another spot.</div>
+            )}
+            {spot && inRange.length > 0 && (
+              <>
+                <div className="small muted" style={{ marginTop: 6 }}>It would link to these. Untick any it could not really hear.</div>
+                <div className="lk-plan-links" role="group" aria-label="Links the new repeater would have">
+                  {inRange.map((n) => (
+                    <label key={n.id} className="lk-key">
+                      <input type="checkbox" checked={!skip[n.id]} onChange={(e) => setSkip({ ...skip, [n.id]: !e.target.checked })} />
+                      {n.name} <span className="faint">{fmtDistance(n.m, units)}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            {wiErr && <div className="err">{wiErr}</div>}
+            {spot && wi && (
+              <div className="lk-result" role="status" aria-live="polite">
+                <div className="doc-stats compact two">
+                  <div><strong className={wi.single_points_after < wi.single_points_before ? "t-ok" : ""}>
+                    {wi.single_points_before} → {wi.single_points_after}</strong><span>single points of failure</span></div>
+                  <div><strong className={wi.at_risk_after < wi.at_risk_before ? "t-ok" : ""}>
+                    {wi.at_risk_before} → {wi.at_risk_after}</strong><span>nodes with one way in</span></div>
+                </div>
+                {wi.links.length < 2 && wi.newly_reachable_total === 0 && (
+                  <div className="small muted">A repeater that hears fewer than two others can't give anyone a second route.</div>
+                )}
+                {wi.links.length >= 2 && wi.gained_total === 0 && wi.newly_reachable_total === 0 && (
+                  <div className="small muted">No change from this spot. To help, it has to hear a repeater on each side of a single point of failure.</div>
+                )}
+                {wi.gained_total > 0 && (
+                  <div className="small">
+                    <strong>{wi.gained_total} node{wi.gained_total !== 1 ? "s" : ""} gain a backup route:</strong>{" "}
+                    <span className="muted">{wi.gained.map((x) => x.name).join(", ")}{wi.gained_total > wi.gained.length ? " and more" : ""}</span>
+                  </div>
+                )}
+                {wi.newly_reachable_total > 0 && (
+                  <div className="small">
+                    <strong>{wi.newly_reachable_total} node{wi.newly_reachable_total !== 1 ? "s" : ""} would come into reach:</strong>{" "}
+                    <span className="muted">{wi.newly_reachable.map((x) => x.name).join(", ")}</span>
+                  </div>
+                )}
+                {wi.points.filter((p) => p.status !== "same").map((p) => (
+                  <div key={p.id} className="small">
+                    {p.status === "fixed"
+                      ? <><strong>{p.name}</strong> stops being a single point of failure.</>
+                      : <><strong>{p.name}</strong> would cut off {p.after} instead of {p.before}.</>}
+                  </div>
+                ))}
+                <div className="small faint">
+                  This assumes the new repeater hears every ticked repeater both ways. Check the spot with Coverage before you climb anything.
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {unplaced > 0 && <div className="small faint" style={{ marginTop: 8 }}>{unplaced} linked nodes have no position, so they aren't drawn.</div>}
       </div>
     </div>

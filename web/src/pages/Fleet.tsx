@@ -224,7 +224,11 @@ function History({ rep }: { rep: Rep }) {
             </table>
           )}
           <div className="small muted" style={{ marginTop: 10 }}>
-            {fails.length} failed polls in this range{fails.length ? `, last: ${fails[fails.length - 1].error}` : ""}
+            {okShare != null ? `${okShare}% of ${data!.length} polls answered in this range. ` : ""}
+            {fails.length ? `Last failure ${ago(fails[fails.length - 1].polled_at)}: ${fails[fails.length - 1].error}` : ""}
+            {okShare != null && okShare < 70 && fails.length > 3 && (
+              <div style={{ marginTop: 4 }}>Many missed polls usually mean the path to this repeater is weak or busy, not that the repeater is down. Ops retries a missed login once on a fresh route.</div>
+            )}
           </div>
         </div>
       </div>
