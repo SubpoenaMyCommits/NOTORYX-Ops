@@ -494,7 +494,7 @@ export default function Fleet() {
       {selected?.alerts.length ? (
         <div className="card">
           <h2>Open alerts for {selected.name}</h2>
-          {selected.alerts.map((a) => <div key={a.kind} className="row"><span className={`pill ${a.severity === "danger" ? "bad" : a.severity === "warning" ? "warn" : "info"}`}>{a.kind.replace("_", " ")}</span>{a.message}</div>)}
+          {selected.alerts.map((a) => <div key={a.kind} className="row"><span className={`pill ${a.severity === "danger" ? "bad" : a.severity === "warning" ? "warn" : "info"}`}>{a.kind.replace(/_/g, " ")}</span>{a.message}</div>)}
         </div>
       ) : null}
       <div className="grid2">

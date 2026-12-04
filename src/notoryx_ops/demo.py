@@ -157,7 +157,8 @@ class DemoNetwork:
     def backfill(self, hours: int = 24, per_hour: int = 40) -> None:
         now = time.time()
         for node in self.nodes:
-            self.emit(self.advert(node, 0), now - hours * 3600)
+            if "gate" not in node:
+                self.emit(self.advert(node, 0), now - hours * 3600)
         for _ in range(hours * per_hour):
             self.one(now - self.rng.uniform(0, hours * 3600))
 
