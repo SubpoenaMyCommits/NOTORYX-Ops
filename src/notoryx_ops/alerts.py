@@ -12,6 +12,7 @@ import time
 import urllib.request
 from typing import Any
 
+from . import battery
 from .config import Config
 from .ingest import Hub
 from .net import urlopen

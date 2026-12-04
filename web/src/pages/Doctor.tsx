@@ -27,6 +27,8 @@ const MORE: Record<string, [string, string]> = {
   spof: ["/links", "Open the link map"],
   links: ["/links", "Open the link map"],
   fleet: ["/fleet", "Open My fleet"],
+  batteries: ["/fleet", "Open My fleet"],
+  clocks: ["/fleet", "Open My fleet"],
   prefixes: ["/analytics", "Prefix use"],
   chatty: ["/nodes", "Nodes"],
 };

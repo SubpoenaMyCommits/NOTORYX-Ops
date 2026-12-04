@@ -10,6 +10,7 @@ import Packets from "./pages/Packets";
 import Nodes from "./pages/Nodes";
 import Channels from "./pages/Channels";
 import Fleet from "./pages/Fleet";
+import Linked from "./pages/Linked";
 import Observers from "./pages/Observers";
 import Coverage from "./pages/Coverage";
 import Analytics from "./pages/Analytics";

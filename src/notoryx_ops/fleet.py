@@ -13,6 +13,7 @@ import re
 import time
 from typing import Any
 
+from . import battery
 from .alerts import Alerts
 from .config import Config
 from .ingest import Hub

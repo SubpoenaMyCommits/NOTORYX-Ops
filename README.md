@@ -69,6 +69,8 @@ Demo mode fills the dashboard with made-up traffic and a pretend fleet. Nothing 
 | `src/notoryx_ops/auth.py` | Accounts, roles and sign-in sessions |
 | `src/notoryx_ops/integrations.py` | Exports, metrics, public map, Home Assistant, PostgreSQL |
 | `src/notoryx_ops/netstats.py` | Opt-in 7-day counts for a stats relay |
+| `src/notoryx_ops/battery.py` | Battery charge curves, time-left forecasts and clock offsets |
+| `src/notoryx_ops/linked.py` | Opt-in linked stations: encrypted fleet health shared by group code |
 | `src/notoryx_ops/netshare.py` | Opt-in 5-minute summary of what the station radio hears |
 | `src/notoryx_ops/privacy.py` | The list of everything that can leave the station (checked on every build) |
 | `src/notoryx_ops/server.py` | Web API and live updates |

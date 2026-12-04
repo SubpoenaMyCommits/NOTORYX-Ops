@@ -18,8 +18,41 @@ type Rep = {
   alerts: { kind: string; severity: string; message: string }[];
   node: { prefix: string } | null;
   watch_only: number;
+  battery_type?: string;
+  battery?: Forecast;
+  clock?: { offset_s: number | null; text: string | null };
   relay: { packets_24h: number; last_relay: number | null; neighbours: { prefix: string; packets: number }[] };
 };
+
+type Forecast = {
+  state: string; pct: number | null; hours_left: number | null; empty_at: number | null;
+  solar: boolean; confidence: string; text: string; per_day: number | null;
+};
+
+const BATTERY_KINDS: Record<string, string> = { liion: "Li-ion or LiPo", lifepo4: "LiFePO4", other: "Something else" };
+
+/** "36 h", "3 days": rounded, because the number behind it is an estimate. */
+function left(hours: number): string {
+  if (hours < 1) return "under 1 h";
+  return hours < 48 ? `${Math.round(hours)} h` : `${Math.round(hours / 24)} days`;
+}
+
+/** Short forecast for the table: what to expect, and how urgent it is. */
+function outlook(f: Forecast | undefined): [string, string] | null {
+  if (!f) return null;
+  const urgent = f.hours_left != null && f.hours_left <= 48;
+  const soon = f.hours_left != null && f.hours_left <= 168;
+  switch (f.state) {
+    case "draining": return [urgent ? "bad" : soon ? "warn" : "plain", `About ${left(f.hours_left!)} left`];
+    case "not_recharging": return [urgent ? "bad" : "warn", f.hours_left != null ? `Not recharging · ${left(f.hours_left)} left` : "Not recharging"];
+    case "solar_declining": return [urgent ? "bad" : "warn", `Nights getting lower · ${left(f.hours_left!)}`];
+    case "solar_ok": return ["ok", "Recharges daily"];
+    case "charging": return ["ok", "Charging"];
+    case "steady": return ["ok", "Steady"];
+    case "learning": return ["plain", "Learning"];
+    default: return null;
+  }
+}
 
 function statusOf(r: Rep): [string, string] {
   if (!r.enabled) return ["plain", "Paused"];

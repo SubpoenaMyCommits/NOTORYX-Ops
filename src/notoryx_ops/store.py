@@ -12,7 +12,7 @@ from typing import Any
 
 from .decoder import valid_position
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # SQL conditions that leave out nodes on the ignore list. A packet without a node key
 # (anything but an advert) can't be tied to one node, so it always stays.

@@ -60,6 +60,9 @@ class Station:
         from .share import RadioShare
 
         self.share = RadioShare(cfg, self)
+        from .linked import LinkedStations
+
+        self.linked = LinkedStations(cfg, self.fleet.overview)
         from . import addons
 
         self.addons = addons.load(self, addon_factories)

@@ -60,6 +60,10 @@ stagger_seconds = 20
 quiet_hours = 3
 # Alert when battery drops under this many volts.
 low_battery_volts = 3.6
+# Alert when a battery is forecast to run out within this many hours. 0 = off.
+battery_warn_hours = 48
+# Alert when a repeater's clock is off by more than this many minutes. 0 = off.
+clock_warn_minutes = 10
 # Firmware version you expect. Repeaters reporting an older one get an alert. Empty = off.
 expected_firmware = ""
 
