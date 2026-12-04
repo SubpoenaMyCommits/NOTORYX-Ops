@@ -205,7 +205,22 @@ export default function Links() {
   useEffect(() => {
     if (map.current) draw(map.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g, pos, focus, show]);
+  }, [g, pos, focus, show, planning, spot, range, chosenKey]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (m) m.getCanvas().style.cursor = planning ? "crosshair" : "";
+  }, [planning]);
+
+  function ready(m: MlMap) {
+    map.current = m;
+    m.on("click", (e: MapMouseEvent) => {
+      if (!planRef.current) return;
+      setSkip({});
+      setSpot([+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)]);
+    });
+    draw(m);
+  }
 
   const s = g?.summary;
   const counts = Object.fromEntries(QUALITY.map((q) => [q, (g?.links || []).filter((l) => l.quality === q).length]));
@@ -213,7 +228,7 @@ export default function Links() {
 
   return (
     <div className="mapwrap">
-      <MapView onRetheme={draw} onReady={(m) => ((map.current = m), draw(m))} />
+      <MapView onRetheme={draw} onReady={ready} />
       <div className="overlay lk-panel">
         <div className="row">
           <strong style={{ fontSize: 15 }}>Link map</strong>

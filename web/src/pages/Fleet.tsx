@@ -211,8 +211,8 @@ function History({ rep }: { rep: Rep }) {
         <Chart x={x} series={noise} />
         <Chart x={x} series={air} />
         <div>
-          <div className="small muted" style={{ marginBottom: 6 }}>Neighbours from the last check</div>
-          {!nb?.length && <div className="empty small">Not checked yet. Neighbours are read every 6 hours.</div>}
+          <div className="small muted" style={{ marginBottom: 6 }}>Neighbours{nbRow ? `, read ${ago(nbRow.polled_at)}` : ""}</div>
+          {!nb?.length && <div className="empty small">No neighbour list in this range. Ops asks every 6 hours; a repeater on a weak path can miss the request.</div>}
           {nb && nb.length > 0 && (
             <table>
               <thead><tr><th>Key</th><th>Heard</th><th>SNR</th></tr></thead>

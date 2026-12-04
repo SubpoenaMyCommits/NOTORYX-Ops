@@ -282,7 +282,7 @@ class LinkedStations:
 
     def leave_once(self) -> None:
         _key, gid = self._key()
-        self._fetch("DELETE", f"{self._base()}/linked/v1/{gid}/{self.station_id}")
+        self._fetch("DELETE", f"{self._base()}/linked/v1/{gid}/{self.station_id}", None, self.station_key)
 
     # ---- views ------------------------------------------------------------
     def info(self) -> dict[str, Any]:
