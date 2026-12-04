@@ -262,6 +262,9 @@ class DemoRadio:
         await asyncio.sleep(0.2)
         self._check(key)
 
+    async def forget_path(self, key: str) -> None:
+        self._check(key)
+
     async def status(self, key: str) -> dict[str, Any]:
         await asyncio.sleep(0.3)
         self._check(key)

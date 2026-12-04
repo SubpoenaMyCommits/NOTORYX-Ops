@@ -23,14 +23,23 @@ class Relay:
         self.groups: dict[str, dict[str, dict]] = {}
         self.calls: list[tuple[str, str]] = []
         self.down = False
+        self.keys_seen: list[str | None] = []
+        self.owners: dict[str, str] = {}
 
-    def __call__(self, method: str, url: str, body: bytes | None = None) -> dict:
+    def __call__(self, method: str, url: str, body: bytes | None = None, station_key: str | None = None) -> dict:
         self.calls.append((method, url))
+        self.keys_seen.append(station_key)
         if self.down:
             raise RuntimeError("The relay answered HTTP 503.")
         m = re.search(r"/linked/v1/([0-9a-f]{32})(?:/([0-9a-f]{16}))?$", url)
         assert m, url
         group = self.groups.setdefault(m.group(1), {})
+        if method in ("PUT", "DELETE"):
+            slot = f"{m.group(1)}/{m.group(2)}"
+            if self.owners.get(slot) not in (None, station_key):
+                raise RuntimeError("this slot belongs to another station")
+            if station_key:
+                self.owners[slot] = station_key
         if method == "PUT":
             group[m.group(2)] = {"updated_at": NOW, "blob": json.loads(body)["blob"]}
             return {"ok": True}
@@ -154,7 +163,7 @@ def test_station_id_is_random_and_kept(tmp_path):
 
 def test_api_create_join_leave(tmp_path, monkeypatch):
     relay = Relay()
-    monkeypatch.setattr(linked.LinkedStations, "_http", lambda self, m, u, b=None: relay(m, u, b))
+    monkeypatch.setattr(linked.LinkedStations, "_http", lambda self, m, u, b=None, k=None: relay(m, u, b, k))
     cfg = Config(path=tmp_path / "c.toml", data_dir=tmp_path, demo=True, stagger_seconds=0)
     with TestClient(create_app(cfg)) as c:
         v = c.get("/api/linked").json()
@@ -179,3 +188,24 @@ def test_api_create_join_leave(tmp_path, monkeypatch):
         assert left["enabled"] is False and left["code_set"] is False
         assert not relay.groups[linked.keys(other)[1]]  # our summary is gone from the relay
         assert c.post("/api/linked/sync").status_code == 400
+
+
+def test_a_member_cannot_overwrite_or_remove_another_stations_slot(tmp_path):
+    relay = Relay()
+    code = linked.new_code()
+    a = station(tmp_path, "A", code, relay, [rep(K1, "Tower", NOW, 3900)])
+    b = station(tmp_path, "B", code, relay, [rep(K2, "Shore", NOW, 3900)])
+    a.send_once(NOW)
+    assert re.fullmatch(r"[0-9a-f]{32}", a.station_key) and a.station_key != b.station_key
+    assert relay.keys_seen == [a.station_key]
+    # B knows the group and A's slot id (the relay lists it) but not A's key.
+    b._id = a.station_id
+    with pytest.raises(RuntimeError, match="another station"):
+        b.send_once(NOW)
+    with pytest.raises(RuntimeError, match="another station"):
+        b.leave_once()
+    # The key is kept on disk, so A still owns its slot after a restart, and it is never in a summary.
+    again = linked.LinkedStations(a.cfg, lambda: [], fetch=relay)
+    assert again.station_key == a.station_key and again.send_once(NOW) == 0
+    assert a.station_key not in json.dumps(linked.summary(a.cfg, [rep(K1, "Tower", NOW, 3900)], NOW))
+    assert a.station_key not in json.dumps(relay.groups)

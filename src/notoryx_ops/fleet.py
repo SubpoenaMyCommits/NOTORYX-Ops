@@ -29,6 +29,9 @@ NEIGHBOURS_EVERY_S = 6 * 3600
 AFTER_LOGIN_PAUSE_S = 2.0
 STATUS_RETRY_PAUSE_S = 3.0
 STATUS_TRIES = 2
+# A saved route goes stale when a repeater along it drops out. If a login gets no answer, forget
+# the route and try once more: the second try floods, costs a little more airtime and finds a new one.
+LOGIN_RETRY_PAUSE_S = 4.0
 
 # Settings that can be pushed to several repeaters at once. Names follow the repeater CLI.
 BULK_SETTINGS: dict[str, str] = {
@@ -212,7 +215,7 @@ class Fleet:
         row: dict[str, Any]
         try:
             if rep.get("password"):
-                await self.radio.login(key, rep["password"])
+                await self._login_with_retry(key, rep["password"])
                 await asyncio.sleep(AFTER_LOGIN_PAUSE_S)
             st = await self._status_with_retry(key)
             row = {"polled_at": now, **status_row(st)}
@@ -241,6 +244,22 @@ class Fleet:
         self.hub.publish({"type": "fleet_status", "repeater_id": rep["id"], "ok": bool(row["ok"])})
         return row
 
+    async def _login_with_retry(self, key: str, password: str) -> None:
+        """Log in, and if there is no answer forget the saved route and try once more."""
+        try:
+            await self.radio.login(key, password)
+            return
+        except RadioError as exc:
+            if "no answer" not in str(exc):
+                raise
+        log.info("no login answer from %s, trying again on a fresh route", key[:8])
+        try:
+            await self.radio.forget_path(key)
+        except Exception:  # noqa: BLE001 (older radio firmware, or a fake radio in tests: just retry)
+            log.debug("couldn't reset the route to %s", key[:8])
+        await asyncio.sleep(LOGIN_RETRY_PAUSE_S)
+        await self.radio.login(key, password)
+
     async def _status_with_retry(self, key: str) -> dict[str, Any]:
         """Ask for status, and once more after a short pause if the first reply never came."""
         for attempt in range(1, STATUS_TRIES + 1):
@@ -261,7 +280,7 @@ class Fleet:
         if not rep["password"]:
             raise RadioError("No admin password saved for this repeater.")
         async with self._lock:
-            await self.radio.login(rep["public_key"], rep["password"])
+            await self._login_with_retry(rep["public_key"], rep["password"])
             await asyncio.sleep(AFTER_LOGIN_PAUSE_S)
             reply = await self.radio.command(rep["public_key"], "clock sync")
         ok = "err" not in reply.lower()

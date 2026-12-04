@@ -72,3 +72,51 @@ async def test_answered_first_time_asks_once(make):
     f, radio, rep = make(misses=0)
     row = await f.poll_one(rep)
     assert row["ok"] == 1 and radio.calls == ["login", "status"]
+
+
+class FlakyLogin(FakeRadio):
+    """Misses the first `login_misses` logins, as a repeater does when the saved route has gone stale."""
+
+    def __init__(self, login_misses: int, neighbours="list"):
+        super().__init__(0)
+        self.login_misses = login_misses
+        self.nb = neighbours
+
+    async def login(self, key, password):
+        self.calls.append("login")
+        if self.login_misses:
+            self.login_misses -= 1
+            raise RadioError("Login got no answer. Check the password and that the repeater is in range.")
+
+    async def forget_path(self, key):
+        self.calls.append("forget_path")
+
+    async def neighbours(self, key):
+        if self.nb == "silent":
+            raise RadioError("No neighbours reply.")
+        return [{"pubkey": "aa11", "secs_ago": 5, "snr": 3.0}]
+
+
+async def test_a_missed_login_is_retried_on_a_fresh_route(make):
+    f, _radio, rep = make(misses=0)
+    f.radio = radio = FlakyLogin(1)
+    row = await f.poll_one(rep)
+    assert row["ok"] == 1 and radio.calls == ["login", "forget_path", "login", "status"]
+
+
+async def test_two_missed_logins_fail_the_poll(make):
+    f, _radio, rep = make(misses=0)
+    f.radio = radio = FlakyLogin(2)
+    row = await f.poll_one(rep)
+    assert row["ok"] == 0 and "Login got no answer" in row["error"]
+    assert radio.calls == ["login", "forget_path", "login"]
+
+
+async def test_a_missed_neighbours_reply_is_not_stored_as_no_neighbours(make):
+    f, _radio, rep = make(misses=0)
+    f.radio = FlakyLogin(0, neighbours="silent")
+    row = await f.poll_one(rep)
+    assert row["ok"] == 1 and "neighbours" not in row
+    f.radio = FlakyLogin(0)
+    row = await f.poll_one(rep)
+    assert row["neighbours"] == [{"pubkey": "aa11", "secs_ago": 5, "snr": 3.0}]

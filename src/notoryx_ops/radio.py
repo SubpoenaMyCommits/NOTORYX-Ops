@@ -258,7 +258,15 @@ class RadioLink:
         mc = self._require()
         c = await self.contact(public_key)
         res = await mc.commands.req_neighbours_sync(c, min_timeout=8)
-        return list((res or {}).get("neighbours") or [])
+        if res is None:
+            raise RadioError("No neighbours reply.")  # not the same as a repeater with no neighbours
+        return list(res.get("neighbours") or [])
+
+    async def forget_path(self, public_key: str) -> None:
+        """Drop the radio's saved route to a contact, so the next message floods and finds a fresh one."""
+        mc = self._require()
+        c = await self.contact(public_key)
+        await mc.commands.reset_path(c)
 
     async def command(self, public_key: str, cmd: str, timeout: float = 15) -> str:
         """Send a CLI command to a repeater you are logged in to and wait for its reply."""
