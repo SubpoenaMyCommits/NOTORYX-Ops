@@ -361,4 +361,6 @@ class DemoRadio:
             return "> 12"
         if cmd.startswith("set "):
             return "OK"
+        if cmd == "clock sync":
+            return "OK - clock set"
         return "Unknown command"
