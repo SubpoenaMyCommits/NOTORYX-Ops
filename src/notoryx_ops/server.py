@@ -310,6 +310,12 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
         """Who hears whom, how well, and which nodes the mesh depends on."""
         return await asyncio.to_thread(netgraph.graph, st.store, max(1, min(int(hours), 24 * 14)))
 
+    @app.get("/api/netgraph/whatif")
+    async def mesh_graph_what_if(links: str = "", hours: int = 24):
+        """What a new repeater would change, if it linked to the nodes given (comma separated). Nothing is saved."""
+        ids = [x.strip() for x in links.split(",") if x.strip()][:80]
+        return await asyncio.to_thread(netgraph.what_if, st.store, ids, max(1, min(int(hours), 24 * 14)))
+
     @app.exception_handler(RadioError)
     async def radio_error(_req, exc: RadioError):
         return JSONResponse({"detail": str(exc)}, status_code=503)

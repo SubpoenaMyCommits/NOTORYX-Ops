@@ -27,7 +27,17 @@ type Rep = {
 type Forecast = {
   state: string; pct: number | null; hours_left: number | null; empty_at: number | null;
   solar: boolean; confidence: string; text: string; per_day: number | null;
+  readings?: number; span_hours?: number; latest_age_hours?: number | null;
 };
+
+/** How much history is behind a forecast, in plain words. */
+function evidence(f: Forecast | undefined): string | null {
+  if (!f || !f.readings) return null;
+  const span = f.span_hours ?? 0;
+  const over = span < 1 ? "under an hour" : span < 48 ? `${Math.round(span)} h` : `${Math.round(span / 24)} days`;
+  const stale = f.latest_age_hours != null && f.latest_age_hours > 6 ? ` The newest reading is ${Math.round(f.latest_age_hours)} h old, so this may be out of date.` : "";
+  return `Based on ${f.readings} reading${f.readings === 1 ? "" : "s"} over ${over}.${stale}`;
+}
 
 const BATTERY_KINDS: Record<string, string> = { liion: "Li-ion or LiPo", lifepo4: "LiFePO4", other: "Something else" };
 
@@ -100,6 +110,7 @@ function Outlook({ rep, onChange, onMsg }: { rep: Rep; onChange: () => void; onM
               {f.confidence === "low" ? " · rough estimate" : ""}
             </div>
           )}
+          {evidence(f) && <div className="small muted" style={{ marginTop: 6 }}>{evidence(f)}</div>}
           <div className="small faint" style={{ marginTop: 8 }}>
             Forecasts come from voltage history alone, so treat them as early warnings. Cold weather and heavy traffic drain faster.
           </div>
@@ -125,8 +136,11 @@ function Outlook({ rep, onChange, onMsg }: { rep: Rep; onChange: () => void; onM
           <p className="small muted" style={{ margin: "8px 0" }}>
             Read from the time stamp in the repeater's own adverts, so it costs no airtime. Other nodes can ignore a repeater whose clock is wrong.
           </p>
-          {rep.clock?.text && !rep.watch_only && (
+          {!rep.watch_only && rep.has_password && (
             <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync clock"}</button>
+          )}
+          {!rep.watch_only && !rep.has_password && (
+            <div className="small faint">Save this repeater's admin password to set its clock from here.</div>
           )}
           {rep.clock?.text && rep.clock.offset_s != null && rep.clock.offset_s > 0 && (
             <div className="small faint" style={{ marginTop: 6 }}>Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen.</div>
@@ -176,7 +190,10 @@ function History({ rep }: { rep: Rep }) {
     return [{ label: "Transmit airtime (%)", color: currentTheme().chart[2], values: vals }];
   }, [data, look]); // eslint-disable-line react-hooks/exhaustive-deps
   const fails = (data || []).filter((r) => !r.ok);
-  const nb = ok.slice().reverse().find((r) => r.neighbours)?.neighbours as any[] | undefined;
+  // The latest check that listed any neighbours. Older builds stored a missed reply as an empty list.
+  const nbRow = ok.slice().reverse().find((r) => r.neighbours?.length);
+  const nb = nbRow?.neighbours as any[] | undefined;
+  const okShare = data?.length ? Math.round((ok.length / data.length) * 100) : null;
   return (
     <div className="card">
       <h2>
@@ -194,8 +211,8 @@ function History({ rep }: { rep: Rep }) {
         <Chart x={x} series={noise} />
         <Chart x={x} series={air} />
         <div>
-          <div className="small muted" style={{ marginBottom: 6 }}>Neighbours from the last check</div>
-          {!nb?.length && <div className="empty small">Not checked yet. Neighbours are read every 6 hours.</div>}
+          <div className="small muted" style={{ marginBottom: 6 }}>Neighbours{nbRow ? `, read ${ago(nbRow.polled_at)}` : ""}</div>
+          {!nb?.length && <div className="empty small">No neighbour list in this range. Ops asks every 6 hours; a repeater on a weak path can miss the request.</div>}
           {nb && nb.length > 0 && (
             <table>
               <thead><tr><th>Key</th><th>Heard</th><th>SNR</th></tr></thead>
@@ -207,7 +224,11 @@ function History({ rep }: { rep: Rep }) {
             </table>
           )}
           <div className="small muted" style={{ marginTop: 10 }}>
-            {fails.length} failed polls in this range{fails.length ? `, last: ${fails[fails.length - 1].error}` : ""}
+            {okShare != null ? `${okShare}% of ${data!.length} polls answered in this range. ` : ""}
+            {fails.length ? `Last failure ${ago(fails[fails.length - 1].polled_at)}: ${fails[fails.length - 1].error}` : ""}
+            {okShare != null && okShare < 70 && fails.length > 3 && (
+              <div style={{ marginTop: 4 }}>Many missed polls usually mean the path to this repeater is weak or busy, not that the repeater is down. Ops retries a missed login once on a fresh route.</div>
+            )}
           </div>
         </div>
       </div>

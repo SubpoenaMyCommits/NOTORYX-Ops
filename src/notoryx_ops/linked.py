@@ -176,6 +176,7 @@ class LinkedStations:
         self._keys: tuple[str, bytes, str] | None = None
         self._task: asyncio.Task | None = None
         self._id: str | None = None
+        self._secret: str | None = None
         self.demo_peers: list[dict[str, Any]] = []
         """Invented stations shown in demo mode while linking is off, so the page has something on it."""
 
@@ -202,6 +203,32 @@ class LinkedStations:
                     log.warning("couldn't save the linked station id; a new one is used after a restart")
         return self._id
 
+    def _saved(self, filename: str, nbytes: int) -> str:
+        """A random hex value kept in the data folder, made the first time it is needed."""
+        p = Path(self.cfg.data_dir) / filename
+        try:
+            value = p.read_text().strip()
+        except OSError:
+            value = ""
+        if len(value) != nbytes * 2 or any(c not in "0123456789abcdef" for c in value):
+            value = secrets.token_hex(nbytes)
+            try:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(value)
+                p.chmod(0o600)
+            except OSError:
+                log.warning("couldn't save %s; a new one is used after a restart", filename)
+        return value
+
+    @property
+    def station_key(self) -> str:
+        """This station's own secret for its slot at the relay. With it set, no other member of the group
+        can overwrite or remove this station's summary. It never leaves in a summary and the relay keeps
+        only a hash of it."""
+        if self._secret is None:
+            self._secret = self._saved("linked_station_key", 16)
+        return self._secret
+
     def _key(self) -> tuple[bytes, str]:
         code = self.cfg.linked_code
         if self._keys is None or self._keys[0] != code:
@@ -213,9 +240,11 @@ class LinkedStations:
         return (self.cfg.linked_url or DEFAULT_URL).rstrip("/")
 
     # ---- relay ------------------------------------------------------------
-    def _http(self, method: str, url: str, body: bytes | None = None) -> dict[str, Any]:
-        req = urllib.request.Request(url, data=body, method=method, headers={
-            "Content-Type": "application/json", "User-Agent": f"notoryx-ops/{__version__}"})
+    def _http(self, method: str, url: str, body: bytes | None = None, station_key: str | None = None) -> dict[str, Any]:
+        headers = {"Content-Type": "application/json", "User-Agent": f"notoryx-ops/{__version__}"}
+        if station_key:
+            headers["X-Station-Key"] = station_key
+        req = urllib.request.Request(url, data=body, method=method, headers=headers)
         try:
             with urlopen(req, timeout=20) as resp:
                 return json.loads(resp.read(4_000_000) or b"{}")
@@ -231,7 +260,7 @@ class LinkedStations:
         key, gid = self._key()
         payload = summary(self.cfg, self._overview(), now)
         self._fetch("PUT", f"{self._base()}/linked/v1/{gid}/{self.station_id}",
-                    json.dumps({"blob": seal(key, payload)}).encode())
+                    json.dumps({"blob": seal(key, payload)}).encode(), self.station_key)
         self.last_sent = now
         return len(payload["repeaters"])
 
@@ -253,7 +282,7 @@ class LinkedStations:
 
     def leave_once(self) -> None:
         _key, gid = self._key()
-        self._fetch("DELETE", f"{self._base()}/linked/v1/{gid}/{self.station_id}")
+        self._fetch("DELETE", f"{self._base()}/linked/v1/{gid}/{self.station_id}", None, self.station_key)
 
     # ---- views ------------------------------------------------------------
     def info(self) -> dict[str, Any]:

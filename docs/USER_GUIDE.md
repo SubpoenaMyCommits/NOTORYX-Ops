@@ -72,11 +72,12 @@ Restart the station after editing the file by hand.
 - **Packets:** live feed with filters. Click a packet for its decoded fields, every observer that heard it, and the raw bytes. **Decode a packet** decodes pasted hex.
 - **Nodes:** every node the station has heard, with type, prefix, last heard and a stale label, plus **Ignore**.
 - **Channels:** messages on channels you have keys for, and hashes of other channels heard.
-- **My fleet:** repeaters you own. Add one by picking it from repeaters the station has heard, with its admin password. Click a row for battery, noise and airtime history and its neighbours. **Bulk settings** reads each repeater's current value, shows what would change, and sends only after you confirm.
+- **My fleet:** repeaters you own. Add one by picking it from repeaters the station has heard, with its admin password. Click a row for battery, noise and airtime history and its neighbours. If a login gets no answer, the station forgets the stored path to that repeater and tries once more before it counts the check as failed. The panel shows how many checks were answered, and the last neighbour list the repeater actually sent. **Bulk settings** reads each repeater's current value, shows what would change, and sends only after you confirm.
 - **Observers:** each radio feeding the station, how much it hears and its average signal, with a stale label when it has gone silent for longer than the stale setting.
 - **Coverage:** hexes where a node was heard directly, coloured by best SNR, and nodes far from every known repeater.
 - **Analytics:** totals, a weekday-by-hour activity map, packet types, busiest relays and senders, and the 256 one-byte prefixes with clashes and free ones.
-- **Alerts:** open and cleared alerts. Alerts clear on their own once the problem is gone.
+- **Link map:** who hears whom, coloured by signal, and the single points of failure. **Plan a repeater** lets you click a spot for a new repeater, pick how far it would hear, and see which nodes would gain a backup route and which single points of failure would go away. It assumes the new repeater hears every ticked repeater both ways, so untick any it could not really hear and check the spot with Coverage. Nothing is saved or sent.
+- **Alerts:** open and cleared alerts. Alerts clear on their own once the problem is gone. A prefix clash raises an alert only when one of your own repeaters shares its prefix; clashes between other people's repeaters are listed under Analytics.
 - **Station:** radio and broker state, decoding counts, fleet check timing, and Stop station.
 - **Settings:** everything you can change. See above.
 
@@ -109,11 +110,13 @@ Two optional switches send numbers for public pages. Both are off until you turn
 - **Not recharging**: it used to climb every day and has not for two days. Check the panel, its cable and the charge controller.
 - **Learning**: a forecast needs about a day of readings.
 
+Under each outlook the panel says how many readings it is based on and over how long, so you can tell a forecast built on two days of data from one built on two weeks.
+
 An alert goes out when a forecast drops under **Warn before a battery runs out** (48 hours unless you change it in **Settings → Fleet**), and when a solar repeater stops recharging. Pick the battery type for each repeater in its panel on My fleet: Li-ion or LiPo, LiFePO4, or something else (no forecast).
 
 Forecasts come from voltage alone, so treat them as early warnings and not as a fuel gauge. Cold weather and heavy traffic drain a battery faster, and a LiFePO4 cell holds nearly the same voltage for most of its charge, so its forecast is rougher.
 
-**Clocks.** Every advert carries the sender's own time. The station compares it with its own clock when it hears the advert, which costs no airtime, and shows repeaters whose clock is off. Other nodes can ignore adverts and messages from a repeater with a wrong clock. For a repeater you own, **Sync clock** in its panel logs in and sends `clock sync`. Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen. If nearly every repeater looks wrong, check the date and time on the station computer.
+**Clocks.** Every advert carries the sender's own time. The station compares it with its own clock when it hears the advert, which costs no airtime, and shows repeaters whose clock is off. Other nodes can ignore adverts and messages from a repeater with a wrong clock. For a repeater you own, **Sync clock** is always in its panel once its admin password is saved. It logs in and sends `clock sync`. Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen. If nearly every repeater looks wrong, check the date and time on the station computer.
 
 ## Linked stations
 
@@ -123,7 +126,7 @@ Stations run by different people can pool what they know about repeaters. A repe
 2. Give the code to the people who run the other stations. They open **Linked stations**, paste it under **Join a group** and choose **Join**.
 3. Each station sends a summary of its fleet every 15 minutes and reads the others' every 5.
 
-What is shared: repeater names and keys, battery, forecast, clock, firmware and check times. Never shared: admin passwords, channel keys, positions, notes or messages. The summary is encrypted on your computer with a key made from the group code, so the relay that passes it along (stats.meshmayhem.org unless you change `relay_url`) can't read it and can't tell who is in a group. Anyone who has the code can read the group's summaries and add their own, so share it only with people you trust. A group holds up to 12 stations. A station that stops sending drops out after 2 days. **Leave group** removes your summary and forgets the code.
+What is shared: repeater names and keys, battery, forecast, clock, firmware and check times. Never shared: admin passwords, channel keys, positions, notes or messages. The summary is encrypted on your computer with a key made from the group code, so the relay that passes it along (stats.meshmayhem.org unless you change `relay_url`) can't read it and can't tell who is in a group. Anyone who has the code can read the group's summaries and add their own, so share it only with people you trust. Each station also makes its own private key, kept on your computer, and the relay only lets the station holding that key change or remove its summary, so one member can't overwrite another's. A group holds up to 12 stations. A station that stops sending drops out after 2 days. **Leave group** removes your summary and forgets the code.
 
 ## Observer messages over MQTT
 

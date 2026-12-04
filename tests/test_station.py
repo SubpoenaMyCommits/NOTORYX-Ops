@@ -81,9 +81,17 @@ def test_prefix_usage_and_clash_alert(env):
     use = {p["prefix"]: p for p in analytics.prefix_usage(store)}
     assert use["4f"]["repeaters"] == 2 and use["10"]["others"] == 1
     assert analytics.overview(store)["prefix_clashes"] == 1
-    Alerts(cfg, store, hub).evaluate()
+    alerts = Alerts(cfg, store, hub)
+    # A clash between other people's repeaters is normal on a busy mesh: counted, but no alert.
+    # One left open by an older build is cleared.
+    store.raise_alert("prefix_clash", "4f", "warning", "Prefix 4F is used by 2 repeaters: Ridge, Hill")
+    alerts.evaluate()
+    assert store.open_alert("prefix_clash", "4f") is None
+    # It becomes an alert once one of your own repeaters is in it.
+    store.ins("INSERT INTO repeaters(public_key, name, added_at) VALUES (?,?,?)", (key(0x4F).hex(), "Ridge", time.time()))
+    alerts.evaluate()
     a = store.open_alert("prefix_clash", "4f")
-    assert a and "Ridge" in a["message"] and "Hill" in a["message"]
+    assert a and a["message"].startswith("Your repeater Ridge shares prefix 4F with 1 other repeater:") and "Hill" in a["message"]
 
 
 def test_fleet_alerts(env):
