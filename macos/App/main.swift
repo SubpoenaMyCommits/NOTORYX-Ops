@@ -22,7 +22,9 @@ func findPython() -> String? {
         "/usr/bin/python3",
     ]
     for c in candidates where FileManager.default.isExecutableFile(atPath: c) {
-        if run(c, ["-c", "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"]).status == 0 {
+        // -I keeps the user's own Python add-ins out of it. One of those can point at a folder such as
+        // the Desktop, and macOS then asks for access to that folder in this app's name.
+        if run(c, ["-I", "-c", "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"]).status == 0 {
             return c
         }
     }
@@ -282,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             if !ready {
                 setStatus("Setting up NOTORYX Ops. The first start takes about a minute…")
                 try? FileManager.default.removeItem(at: venvDir)
-                guard run(python, ["-m", "venv", venvDir.path], log: log).status == 0,
+                guard run(python, ["-I", "-m", "venv", venvDir.path], log: log).status == 0,
                       run(pip, pipArgs, log: log).status == 0
                 else {
                     return fail("Setting up the station failed. Details are in the log.", showLog: true)
@@ -304,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
 
         let py = venvDir.appendingPathComponent("bin/python").path
-        let portOut = run(py, ["-c", "from notoryx_ops import config; print(config.load().port)"])
+        let portOut = run(py, ["-I", "-c", "from notoryx_ops import config; print(config.load().port)"])
         port = Int(portOut.out.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 8484
 
         if !stationAnswers() {
