@@ -240,9 +240,11 @@ class LinkedStations:
         return (self.cfg.linked_url or DEFAULT_URL).rstrip("/")
 
     # ---- relay ------------------------------------------------------------
-    def _http(self, method: str, url: str, body: bytes | None = None) -> dict[str, Any]:
-        req = urllib.request.Request(url, data=body, method=method, headers={
-            "Content-Type": "application/json", "User-Agent": f"notoryx-ops/{__version__}"})
+    def _http(self, method: str, url: str, body: bytes | None = None, station_key: str | None = None) -> dict[str, Any]:
+        headers = {"Content-Type": "application/json", "User-Agent": f"notoryx-ops/{__version__}"}
+        if station_key:
+            headers["X-Station-Key"] = station_key
+        req = urllib.request.Request(url, data=body, method=method, headers=headers)
         try:
             with urlopen(req, timeout=20) as resp:
                 return json.loads(resp.read(4_000_000) or b"{}")

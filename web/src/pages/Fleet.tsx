@@ -136,8 +136,11 @@ function Outlook({ rep, onChange, onMsg }: { rep: Rep; onChange: () => void; onM
           <p className="small muted" style={{ margin: "8px 0" }}>
             Read from the time stamp in the repeater's own adverts, so it costs no airtime. Other nodes can ignore a repeater whose clock is wrong.
           </p>
-          {rep.clock?.text && !rep.watch_only && (
+          {!rep.watch_only && rep.has_password && (
             <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync clock"}</button>
+          )}
+          {!rep.watch_only && !rep.has_password && (
+            <div className="small faint">Save this repeater's admin password to set its clock from here.</div>
           )}
           {rep.clock?.text && rep.clock.offset_s != null && rep.clock.offset_s > 0 && (
             <div className="small faint" style={{ marginTop: 6 }}>Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen.</div>

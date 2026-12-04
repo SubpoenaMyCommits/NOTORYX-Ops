@@ -91,6 +91,38 @@ export default function Links() {
     }
     return p;
   }, [g, station?.[0], station?.[1]]);
+  const range = nearestRadius(km, choices);
+  const inRange = useMemo(() => {
+    if (!spot || !g) return [];
+    return g.nodes
+      .filter((n) => RELAYS.has(n.kind) && pos[n.id])
+      .map((n) => ({ id: n.id, name: n.name, m: metres(spot, pos[n.id]) }))
+      .filter((n) => n.m <= range * 1000)
+      .sort((a, b) => a.m - b.m)
+      .slice(0, 40);
+  }, [g, pos, spot?.[0], spot?.[1], range]);
+  const chosen = planning ? inRange.filter((n) => !skip[n.id]) : [];
+  const chosenKey = chosen.map((n) => n.id).join(",");
+
+  useEffect(() => {
+    if (!planning || !spot) return setWi(null);
+    let stale = false;
+    setWiErr(null);
+    api<WhatIf>(`/api/netgraph/whatif?hours=${hours}&links=${encodeURIComponent(chosenKey)}`)
+      .then((r) => !stale && setWi(r))
+      .catch((e) => !stale && setWiErr(e.message));
+    return () => {
+      stale = true;
+    };
+  }, [planning, spot?.[0], spot?.[1], chosenKey, hours]);
+
+  function stopPlanning() {
+    setPlanning(false);
+    setSpot(null);
+    setSkip({});
+    setWi(null);
+  }
+
   const spofIds = new Set((g?.single_points || []).map((s) => s.id));
   const focused = g?.single_points.find((s) => s.id === focus) || null;
   const cutIds = new Set(focused?.cut_off.map((c) => c.id) || []);

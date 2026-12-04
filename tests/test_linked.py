@@ -188,3 +188,24 @@ def test_api_create_join_leave(tmp_path, monkeypatch):
         assert left["enabled"] is False and left["code_set"] is False
         assert not relay.groups[linked.keys(other)[1]]  # our summary is gone from the relay
         assert c.post("/api/linked/sync").status_code == 400
+
+
+def test_a_member_cannot_overwrite_or_remove_another_stations_slot(tmp_path):
+    relay = Relay()
+    code = linked.new_code()
+    a = station(tmp_path, "A", code, relay, [rep(K1, "Tower", NOW, 3900)])
+    b = station(tmp_path, "B", code, relay, [rep(K2, "Shore", NOW, 3900)])
+    a.send_once(NOW)
+    assert re.fullmatch(r"[0-9a-f]{32}", a.station_key) and a.station_key != b.station_key
+    assert relay.keys_seen == [a.station_key]
+    # B knows the group and A's slot id (the relay lists it) but not A's key.
+    b._id = a.station_id
+    with pytest.raises(RuntimeError, match="another station"):
+        b.send_once(NOW)
+    with pytest.raises(RuntimeError, match="another station"):
+        b.leave_once()
+    # The key is kept on disk, so A still owns its slot after a restart, and it is never in a summary.
+    again = linked.LinkedStations(a.cfg, lambda: [], fetch=relay)
+    assert again.station_key == a.station_key and again.send_once(NOW) == 0
+    assert a.station_key not in json.dumps(linked.summary(a.cfg, [rep(K1, "Tower", NOW, 3900)], NOW))
+    assert a.station_key not in json.dumps(relay.groups)

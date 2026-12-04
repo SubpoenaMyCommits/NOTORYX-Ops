@@ -244,6 +244,22 @@ class Fleet:
         self.hub.publish({"type": "fleet_status", "repeater_id": rep["id"], "ok": bool(row["ok"])})
         return row
 
+    async def _login_with_retry(self, key: str, password: str) -> None:
+        """Log in, and if there is no answer forget the saved route and try once more."""
+        try:
+            await self.radio.login(key, password)
+            return
+        except RadioError as exc:
+            if "no answer" not in str(exc):
+                raise
+        log.info("no login answer from %s, trying again on a fresh route", key[:8])
+        try:
+            await self.radio.forget_path(key)
+        except Exception:  # noqa: BLE001 (older radio firmware, or a fake radio in tests: just retry)
+            log.debug("couldn't reset the route to %s", key[:8])
+        await asyncio.sleep(LOGIN_RETRY_PAUSE_S)
+        await self.radio.login(key, password)
+
     async def _status_with_retry(self, key: str) -> dict[str, Any]:
         """Ask for status, and once more after a short pause if the first reply never came."""
         for attempt in range(1, STATUS_TRIES + 1):

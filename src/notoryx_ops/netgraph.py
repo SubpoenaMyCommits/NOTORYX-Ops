@@ -152,17 +152,10 @@ def graph(store: Store, hours: int = 24, now: float | None = None) -> dict[str, 
             out_nodes.append({"id": k, "name": n["name"] or k[:8], "kind": n["node_type"] or "node", "lat": n["lat"],
                               "lon": n["lon"], "degree": len(adj[k]), "last_seen": n["last_seen"]})
 
-    cuts = articulation(adj)
-    reachable = _reach(adj, observers)
-    spof = []
-    for c in cuts:
-        if c.startswith("obs:"):
-            continue
-        after = _reach(adj, observers, without=c)
-        lost = sorted(reachable - after - {c})
-        if lost:
-            spof.append({"id": c, "name": (nodes.get(c) or {}).get("name") or c[:8], "cuts_off": len(lost),
-                         "cut_off": [{"id": x, "name": (nodes.get(x) or {}).get("name") or x[:8]} for x in lost[:30]]})
+    cuts, reachable = _cuts(adj)
+    spof = [{"id": c, "name": (nodes.get(c) or {}).get("name") or c[:8], "cuts_off": len(lost),
+             "cut_off": [{"id": x, "name": (nodes.get(x) or {}).get("name") or x[:8]} for x in lost[:30]]}
+            for c, lost in cuts.items()]
     spof.sort(key=lambda s: -s["cuts_off"])
     weak = [e for e in edges if e["quality"] == "weak"]
     return {
