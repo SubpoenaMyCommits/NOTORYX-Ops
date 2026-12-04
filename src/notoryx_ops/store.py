@@ -358,8 +358,9 @@ class Store:
             obs = [direct_observer] if direct_observer else []
             self.x(
                 "INSERT INTO nodes(public_key, prefix, name, node_type, lat, lon, first_seen, last_seen,"
-                " advert_ts, last_advert, adverts, best_snr, direct_observers) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)",
-                (key, key[:2], name, node_type, lat, lon, now, now, advert_ts, now, snr, json.dumps(obs)),
+                " advert_ts, last_advert, adverts, best_snr, direct_observers, clock_offset_s)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,?)",
+                (key, key[:2], name, node_type, lat, lon, now, now, advert_ts, now, snr, json.dumps(obs), clock_offset),
             )
             return
         obs = json.loads(cur["direct_observers"])

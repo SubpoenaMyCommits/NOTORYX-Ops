@@ -446,6 +446,10 @@ export default function Fleet() {
                       <div className="bar"><i style={{ width: `${pct}%`, background: pct < 25 ? "var(--bad)" : pct < 50 ? "var(--warn)" : "var(--ok)" }} /></div>
                     )}
                   </td>
+                  <td>
+                    {o ? <span className={`pill ${o[0]}`} title={r.battery?.text}>{o[1]}</span> : "—"}
+                    {r.clock?.text && <div className="small" style={{ color: "var(--warn)", marginTop: 3 }}>Clock {r.clock.text}</div>}
+                  </td>
                   <td>{fmt(r.last_ok?.noise_floor)}</td>
                   <td>{fmt(r.last_ok?.last_snr, 1)}</td>
                   <td>{duration(r.last_ok?.uptime_s)}</td>
