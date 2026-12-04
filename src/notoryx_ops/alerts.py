@@ -145,18 +145,32 @@ class Alerts:
             self._clear("clock_off", subj)
 
     def check_prefix_clashes(self, now: float) -> None:
+        """Alert when one of your repeaters shares its prefix with another repeater.
+
+        A busy mesh has more repeaters than there are one-byte prefixes, so clashes between other
+        people's repeaters are normal and nothing you can fix. Those stay on the Analytics page and in
+        the Mesh Doctor; an alert is only for a clash you can do something about.
+        """
         rows = self.store.q(
             "SELECT prefix, COUNT(*) AS n, GROUP_CONCAT(COALESCE(name, substr(public_key,1,8)), ', ') AS names"
             f" FROM nodes WHERE node_type IN ('repeater','room') AND last_seen > ? AND {NODE_NOT_IGNORED}"
             " GROUP BY prefix",
             (now - 7 * 86400,),
         )
+        mine = {r["public_key"][:2].lower(): r["name"] for r in self.store.repeaters()
+                if r["enabled"] and not r.get("watch_only")}
+        raised = set()
         for r in rows:
-            if r["n"] > 1:
-                self._raise("prefix_clash", r["prefix"], "warning",
-                            f"Prefix {r['prefix'].upper()} is used by {r['n']} repeaters: {r['names']}")
-            else:
-                self._clear("prefix_clash", r["prefix"])
+            p = r["prefix"]
+            if r["n"] > 1 and p.lower() in mine:
+                raised.add(p)
+                names = r["names"] if len(r["names"]) <= 160 else r["names"][:157] + "..."
+                self._raise("prefix_clash", p, "warning",
+                            f"Your repeater {mine[p.lower()]} shares prefix {p.upper()} with {r['n'] - 1} other"
+                            f" repeater{'s' if r['n'] > 2 else ''}: {names}")
+        for a in self.store.q("SELECT subject FROM alerts WHERE kind = 'prefix_clash' AND resolved_at IS NULL"):
+            if a["subject"] not in raised:
+                self._clear("prefix_clash", a["subject"])
 
     def check_radio(self, radio: Any, now: float | None = None) -> None:
         """Alert when the station's own radio has been off the air for a while."""

@@ -111,7 +111,9 @@ def forecast(points: list[tuple[float, int]], now: float, kind: str = "liion") -
     pts = sorted((t, mv) for t, mv in points if mv and now - HISTORY_DAYS * DAY <= t <= now + 60)
     out: dict[str, Any] = {"state": "unknown", "kind": kind, "pct": None, "mv": pts[-1][1] if pts else None,
                            "hours_left": None, "empty_at": None, "solar": False, "per_day": None,
-                           "confidence": "low", "text": "No battery readings yet."}
+                           "confidence": "low", "text": "No battery readings yet.",
+                           "readings": len(pts), "span_hours": round((pts[-1][0] - pts[0][0]) / 3600, 1) if pts else 0,
+                           "latest_age_hours": round((now - pts[-1][0]) / 3600, 1) if pts else None}
     if not pts:
         return out
     if kind not in _CURVES:

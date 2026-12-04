@@ -72,11 +72,12 @@ Restart the station after editing the file by hand.
 - **Packets:** live feed with filters. Click a packet for its decoded fields, every observer that heard it, and the raw bytes. **Decode a packet** decodes pasted hex.
 - **Nodes:** every node the station has heard, with type, prefix, last heard and a stale label, plus **Ignore**.
 - **Channels:** messages on channels you have keys for, and hashes of other channels heard.
-- **My fleet:** repeaters you own. Add one by picking it from repeaters the station has heard, with its admin password. Click a row for battery, noise and airtime history and its neighbours. **Bulk settings** reads each repeater's current value, shows what would change, and sends only after you confirm.
+- **My fleet:** repeaters you own. Add one by picking it from repeaters the station has heard, with its admin password. Click a row for battery, noise and airtime history and its neighbours. If a login gets no answer, the station forgets the stored path to that repeater and tries once more before it counts the check as failed. The panel shows how many checks were answered, and the last neighbour list the repeater actually sent. **Bulk settings** reads each repeater's current value, shows what would change, and sends only after you confirm.
 - **Observers:** each radio feeding the station, how much it hears and its average signal, with a stale label when it has gone silent for longer than the stale setting.
 - **Coverage:** hexes where a node was heard directly, coloured by best SNR, and nodes far from every known repeater.
 - **Analytics:** totals, a weekday-by-hour activity map, packet types, busiest relays and senders, and the 256 one-byte prefixes with clashes and free ones.
-- **Alerts:** open and cleared alerts. Alerts clear on their own once the problem is gone.
+- **Link map:** who hears whom, coloured by signal, and the single points of failure. **Plan a repeater** lets you click a spot for a new repeater, pick how far it would hear, and see which nodes would gain a backup route and which single points of failure would go away. It assumes the new repeater hears every ticked repeater both ways, so untick any it could not really hear and check the spot with Coverage. Nothing is saved or sent.
+- **Alerts:** open and cleared alerts. Alerts clear on their own once the problem is gone. A prefix clash raises an alert only when one of your own repeaters shares its prefix; clashes between other people's repeaters are listed under Analytics.
 - **Station:** radio and broker state, decoding counts, fleet check timing, and Stop station.
 - **Settings:** everything you can change. See above.
 

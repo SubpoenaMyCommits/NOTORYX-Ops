@@ -29,6 +29,9 @@ NEIGHBOURS_EVERY_S = 6 * 3600
 AFTER_LOGIN_PAUSE_S = 2.0
 STATUS_RETRY_PAUSE_S = 3.0
 STATUS_TRIES = 2
+# A saved route goes stale when a repeater along it drops out. If a login gets no answer, forget
+# the route and try once more: the second try floods, costs a little more airtime and finds a new one.
+LOGIN_RETRY_PAUSE_S = 4.0
 
 # Settings that can be pushed to several repeaters at once. Names follow the repeater CLI.
 BULK_SETTINGS: dict[str, str] = {

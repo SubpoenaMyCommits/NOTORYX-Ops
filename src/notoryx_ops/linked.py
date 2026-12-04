@@ -176,6 +176,7 @@ class LinkedStations:
         self._keys: tuple[str, bytes, str] | None = None
         self._task: asyncio.Task | None = None
         self._id: str | None = None
+        self._secret: str | None = None
         self.demo_peers: list[dict[str, Any]] = []
         """Invented stations shown in demo mode while linking is off, so the page has something on it."""
 

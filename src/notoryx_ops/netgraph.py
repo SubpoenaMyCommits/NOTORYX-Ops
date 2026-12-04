@@ -104,9 +104,8 @@ def _reach(adj: dict[str, set[str]], starts: list[str], without: str | None = No
     return seen
 
 
-def graph(store: Store, hours: int = 24, now: float | None = None) -> dict[str, Any]:
-    """Nodes, links with quality, and the single points of failure, for the link map and the Mesh Doctor."""
-    now = now or time.time()
+def _build(store: Store, hours: int, now: float):
+    """Known nodes, every link in the window, and who is next to whom."""
     nodes = {n["public_key"]: n for n in store.q(
         f"SELECT public_key, prefix, name, node_type, lat, lon, last_seen FROM nodes WHERE {NODE_NOT_IGNORED}")}
     by_prefix: dict[str, list[dict[str, Any]]] = defaultdict(list)
