@@ -12,6 +12,8 @@ requires-python = ">=3.10"
 dependencies = [
   "meshcore>=2.3.19,<3",
   "fastapi>=0.115,<1",
+  # fastapi brings this in. 1.46.0 changed get_logger() and every request fails with it.
+  "opentelemetry-api<1.46",
   "uvicorn>=0.30,<1",
   "websockets>=12,<16",
   "paho-mqtt>=2.1,<3",
