@@ -191,6 +191,8 @@ class Config:
     stagger_seconds: int = 20
     quiet_hours: float = 3
     low_battery_volts: float = 3.6
+    battery_warn_hours: float = 48
+    clock_warn_minutes: float = 10
     expected_firmware: str = ""
     discord_webhook: str = ""
     webhook_url: str = ""

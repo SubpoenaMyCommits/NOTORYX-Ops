@@ -40,6 +40,25 @@ CHATTER = ["checking in", "anyone copy?", "testing from the trail", "signal is g
            "repeater check", "weather looks clear", "back at base"]
 
 
+def demo_battery_mv(idx: int, t: float, now: float) -> int:
+    """Made-up battery voltage for the demo fleet, one story per repeater, so every forecast has an example.
+
+    0: mains powered and steady. 1: solar, recharges every day. 2: draining, about two days left.
+    3: solar that stopped recharging two and a half days ago.
+    """
+    ago_h = (now - t) / 3600
+    sun = math.sin((t % 86400) / 86400 * 2 * math.pi - math.pi / 2)  # low before dawn, high mid afternoon
+    if idx == 1:
+        return round(3960 + 110 * sun)
+    if idx == 2:
+        return round(3722 + 1.85 * ago_h)
+    if idx == 3:
+        if ago_h > 60:
+            return round(3900 + 100 * sun)
+        return round(3800 - 1.2 * (60 - ago_h))
+    return 4150
+
+
 def _key(name: str) -> bytes:
     return hashlib.sha256(("notoryx-demo:" + name).encode()).digest()
 

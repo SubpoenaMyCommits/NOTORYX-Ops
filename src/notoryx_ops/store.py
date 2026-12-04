@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS repeaters (
   notes TEXT NOT NULL DEFAULT '',
   enabled INTEGER NOT NULL DEFAULT 1,
   watch_only INTEGER NOT NULL DEFAULT 0,
-  added_at REAL NOT NULL
+  added_at REAL NOT NULL,
+  battery_type TEXT NOT NULL DEFAULT 'liion'
 );
 
 CREATE TABLE IF NOT EXISTS repeater_status (

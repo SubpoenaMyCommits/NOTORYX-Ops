@@ -106,6 +106,44 @@ class Alerts:
         self.check_prefix_clashes(now)
         self.check_observers(now)
 
+    def forecast(self, rep: dict[str, Any], now: float) -> dict[str, Any]:
+        """Battery forecast for one repeater from its stored history."""
+        pts = [(r["polled_at"], r["battery_mv"]) for r in
+               self.store.status_history(rep["id"], now - battery.HISTORY_DAYS * 86400) if r["ok"] and r["battery_mv"]]
+        return battery.forecast(pts, now, rep.get("battery_type") or "liion")
+
+    def check_forecast(self, rep: dict[str, Any], volts: float, now: float) -> None:
+        """Warn before a battery runs out, and when a solar repeater stops recharging."""
+        subj, name = rep["public_key"], rep["name"]
+        fc = self.forecast(rep, now)
+        limit = self.cfg.battery_warn_hours
+        left = fc["hours_left"]
+        if limit and left is not None and left <= limit:
+            what = ("won't make it through the night in about" if fc["state"] == "solar_declining"
+                    else "will run out in about")
+            self._raise("battery_dying", subj, "danger",
+                        f"{name} battery {what} {battery.span_text(left)} at this rate ({volts:.2f} V)")
+        elif not limit or left is None or left > limit * 1.25:
+            self._clear("battery_dying", subj)
+        if fc["state"] == "not_recharging":
+            self._raise("not_recharging", subj, "warning",
+                        f"{name} has stopped recharging: no climb in two days ({volts:.2f} V)")
+        else:
+            self._clear("not_recharging", subj)
+
+    def check_clock(self, rep: dict[str, Any], now: float) -> None:
+        """Warn when a repeater's own clock, read from its adverts, is well off."""
+        subj, name = rep["public_key"], rep["name"]
+        limit = self.cfg.clock_warn_minutes * 60
+        node = self.store.one("SELECT clock_offset_s, last_advert FROM nodes WHERE public_key = ?", (subj,))
+        off = (node or {}).get("clock_offset_s")
+        if not limit or off is None or now - (node.get("last_advert") or 0) > 2 * 86400:
+            self._clear("clock_off", subj)
+        elif abs(off) > limit:
+            self._raise("clock_off", subj, "warning", f"{name} clock is {battery.clock_text(off)}")
+        elif abs(off) <= limit / 2:
+            self._clear("clock_off", subj)
+
     def check_prefix_clashes(self, now: float) -> None:
         rows = self.store.q(
             "SELECT prefix, COUNT(*) AS n, GROUP_CONCAT(COALESCE(name, substr(public_key,1,8)), ', ') AS names"

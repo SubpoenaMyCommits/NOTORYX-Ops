@@ -302,7 +302,8 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     @app.get("/api/doctor")
     async def mesh_doctor():
         """Grade the local mesh from the last day of traffic and fleet checks, with what to fix first."""
-        return await asyncio.to_thread(doctor.examine, st.store, cfg.observer_name, dict(st.ingest.counts))
+        return await asyncio.to_thread(doctor.examine, st.store, cfg.observer_name, dict(st.ingest.counts), None,
+                                       cfg.battery_warn_hours or 48, cfg.clock_warn_minutes or 10)
 
     @app.get("/api/netgraph")
     async def mesh_graph(hours: int = 24):

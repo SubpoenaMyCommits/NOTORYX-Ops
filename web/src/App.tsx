@@ -134,6 +134,7 @@ function Dashboard() {
           <Route path="/nodes" element={<Nodes />} />
           <Route path="/channels" element={<Channels />} />
           <Route path="/fleet" element={<Fleet />} />
+          <Route path="/linked" element={<Linked />} />
           <Route path="/observers" element={<Observers />} />
           <Route path="/coverage" element={<Coverage />} />
           <Route path="/field" element={<Field />} />

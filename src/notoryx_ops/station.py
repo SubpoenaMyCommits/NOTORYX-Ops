@@ -92,6 +92,7 @@ class Station:
         self.ha.start()
         self.pg.start()
         self.stats_push.start()
+        self.linked.start()
         self._watch = asyncio.create_task(self._watch_radio(), name="radio-watch")
         await self.share.start()
         for a in self.addons:

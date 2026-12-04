@@ -120,7 +120,7 @@ class Fleet:
         for r in self.store.repeaters():
             last = self.store.latest_status(r["id"])
             ok = self.store.latest_status(r["id"], ok_only=True)
-            node = self.store.one("SELECT name, lat, lon, last_advert, prefix FROM nodes WHERE public_key = ?",
+            node = self.store.one("SELECT name, lat, lon, last_advert, prefix, clock_offset_s FROM nodes WHERE public_key = ?",
                                   (r["public_key"],))
             fw = self.store.one("SELECT firmware FROM repeater_status WHERE repeater_id = ? AND firmware IS NOT NULL"
                                 " ORDER BY polled_at DESC LIMIT 1", (r["id"],))

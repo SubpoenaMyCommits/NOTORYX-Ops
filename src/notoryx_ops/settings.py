@@ -57,6 +57,7 @@ def public_view(cfg: Config) -> dict[str, Any]:
             for m in cfg.mqtt
         ],
         "share": {"enabled": cfg.share_enabled, "port": cfg.share_port},
+        "linked": {"enabled": cfg.linked_enabled, "code_set": bool(cfg.linked_code), "relay_url": cfg.linked_url},
         "terrain": {k: getattr(cfg, a) for k, a in TERRAIN_FIELDS.items()},
         "integrations": {
             "metrics_token_set": bool(cfg.metrics_token), "public_map": cfg.public_map, "public_title": cfg.public_title,

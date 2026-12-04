@@ -70,9 +70,71 @@ function statusOf(r: Rep): [string, string] {
   return ["ok", "Healthy"];
 }
 
-function battPct(mv: number | null | undefined) {
-  if (!mv) return null;
-  return Math.max(0, Math.min(100, ((mv - 3300) / (4200 - 3300)) * 100));
+/** Battery forecast, clock and cell type for the selected repeater. */
+function Outlook({ rep, onChange, onMsg }: { rep: Rep; onChange: () => void; onMsg: (m: string) => void }) {
+  const f = rep.battery;
+  const [busy, setBusy] = useState(false);
+  const o = outlook(f);
+  const sync = () => {
+    if (!window.confirm(`Set the clock on ${rep.name} from this station? This sends one login and one command over the air.`)) return;
+    setBusy(true);
+    api<any>(`/api/fleet/${rep.id}/clock-sync`, { method: "POST" })
+      .then((r) => onMsg(r.ok ? `${rep.name}: clock set. The new reading shows after its next advert.` : `${rep.name} answered: ${r.reply}`))
+      .catch((e) => onMsg(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="card">
+      <h2>{rep.name} battery and clock</h2>
+      <div className="grid2">
+        <div>
+          <div className="row" style={{ alignItems: "baseline" }}>
+            <strong style={{ fontSize: 22 }}>{f?.pct != null ? `${f.pct}%` : "—"}</strong>
+            {o && <span className={`pill ${o[0]}`}>{o[1]}</span>}
+            {f?.solar && <span className="pill info">Solar</span>}
+          </div>
+          <p style={{ margin: "8px 0" }}>{f?.text || "No battery readings yet."}</p>
+          {f?.empty_at && (
+            <div className="small muted">
+              Estimated around {new Date(f.empty_at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}
+              {f.confidence === "low" ? " · rough estimate" : ""}
+            </div>
+          )}
+          <div className="small faint" style={{ marginTop: 8 }}>
+            Forecasts come from voltage history alone, so treat them as early warnings. Cold weather and heavy traffic drain faster.
+          </div>
+          <label className="row small" style={{ marginTop: 10 }}>
+            Battery type
+            <select
+              value={rep.battery_type || "liion"}
+              onChange={(e) => api(`/api/fleet/${rep.id}`, { method: "PATCH", body: { battery_type: e.target.value } }).then(onChange).catch((x) => onMsg(x.message))}
+            >
+              {Object.entries(BATTERY_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </label>
+        </div>
+        <div>
+          <div className="row" style={{ alignItems: "baseline" }}>
+            <strong>Clock</strong>
+            {rep.clock?.offset_s == null
+              ? <span className="pill plain">Not heard yet</span>
+              : rep.clock.text
+                ? <span className="pill warn">{rep.clock.text}</span>
+                : <span className="pill ok">On time</span>}
+          </div>
+          <p className="small muted" style={{ margin: "8px 0" }}>
+            Read from the time stamp in the repeater's own adverts, so it costs no airtime. Other nodes can ignore a repeater whose clock is wrong.
+          </p>
+          {rep.clock?.text && !rep.watch_only && (
+            <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync clock"}</button>
+          )}
+          {rep.clock?.text && rep.clock.offset_s != null && rep.clock.offset_s > 0 && (
+            <div className="small faint" style={{ marginTop: 6 }}>Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** A repeater the station only listens to: what it heard without asking. */
