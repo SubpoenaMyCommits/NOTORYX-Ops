@@ -13,6 +13,7 @@ import re
 import time
 from typing import Any
 
+from . import battery
 from .alerts import Alerts
 from .config import Config
 from .ingest import Hub
@@ -100,7 +101,9 @@ class Fleet:
         return rid
 
     def update(self, rid: int, **fields: Any) -> None:
-        allowed = {k: v for k, v in fields.items() if k in ("name", "password", "notes", "enabled", "watch_only") and v is not None}
+        allowed = {k: v for k, v in fields.items() if k in ("name", "password", "notes", "enabled", "watch_only", "battery_type") and v is not None}
+        if "battery_type" in allowed and allowed["battery_type"] not in battery.KINDS:
+            raise ValueError("Unknown battery type.")
         if not allowed:
             return
         sets = ", ".join(f"{k} = ?" for k in allowed)
@@ -117,7 +120,7 @@ class Fleet:
         for r in self.store.repeaters():
             last = self.store.latest_status(r["id"])
             ok = self.store.latest_status(r["id"], ok_only=True)
-            node = self.store.one("SELECT name, lat, lon, last_advert, prefix FROM nodes WHERE public_key = ?",
+            node = self.store.one("SELECT name, lat, lon, last_advert, prefix, clock_offset_s FROM nodes WHERE public_key = ?",
                                   (r["public_key"],))
             fw = self.store.one("SELECT firmware FROM repeater_status WHERE repeater_id = ? AND firmware IS NOT NULL"
                                 " ORDER BY polled_at DESC LIMIT 1", (r["id"],))
@@ -125,6 +128,9 @@ class Fleet:
                                   (r["public_key"],))
             out.append({**r, "last_poll": last, "last_ok": ok, "node": node, "relay": self.relay_stats(r["public_key"], now),
                         "firmware": (fw or {}).get("firmware"), "alerts": alerts,
+                        "battery": self.alerts.forecast(r, now),
+                        "clock": {"offset_s": (node or {}).get("clock_offset_s"),
+                                  "text": battery.clock_text((node or {}).get("clock_offset_s"))},
                         "last_heard": max([t for t in ((node or {}).get("last_advert"), (ok or {}).get("polled_at")) if t] or [0]) or None,
                         "now": now})
         return out
@@ -246,6 +252,21 @@ class Fleet:
                 log.info("no status reply from %s, asking again", key[:8])
                 await asyncio.sleep(STATUS_RETRY_PAUSE_S)
         raise RadioError("No status reply.")  # unreachable; keeps type checkers happy
+
+    async def sync_clock(self, rid: int) -> dict[str, Any]:
+        """Ask a repeater to set its clock from this station's. Repeaters refuse to move a clock backwards."""
+        rep = next((r for r in self.store.repeaters(include_password=True) if r["id"] == rid), None)
+        if rep is None:
+            raise ValueError("No such repeater.")
+        if not rep["password"]:
+            raise RadioError("No admin password saved for this repeater.")
+        async with self._lock:
+            await self.radio.login(rep["public_key"], rep["password"])
+            await asyncio.sleep(AFTER_LOGIN_PAUSE_S)
+            reply = await self.radio.command(rep["public_key"], "clock sync")
+        ok = "err" not in reply.lower()
+        self.store.audit("clock_sync", {"id": rid, "reply": reply[:80], "ok": ok})
+        return {"ok": ok, "reply": reply}
 
     # ---- bulk settings ----------------------------------------------------
     @staticmethod

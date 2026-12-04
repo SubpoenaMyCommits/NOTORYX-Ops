@@ -318,6 +318,8 @@ export default function Settings() {
             <Field label="Seconds between repeaters"><input type="number" min={5} value={s.fleet.stagger_seconds} onChange={(e) => set("fleet.stagger_seconds", Number(e.target.value))} /></Field>
             <Field label="Quiet after (hours)"><input type="number" step="0.5" value={s.fleet.quiet_hours} onChange={(e) => set("fleet.quiet_hours", Number(e.target.value))} /></Field>
             <Field label="Low battery (volts)"><input type="number" step="0.05" value={s.fleet.low_battery_volts} onChange={(e) => set("fleet.low_battery_volts", Number(e.target.value))} /></Field>
+            <Field label="Warn before a battery runs out (hours)" hint="An alert goes out when a forecast drops under this. 0 = off."><input type="number" min={0} step="1" value={s.fleet.battery_warn_hours} onChange={(e) => set("fleet.battery_warn_hours", Number(e.target.value))} /></Field>
+            <Field label="Warn when a clock is off by (minutes)" hint="Read from adverts, so it costs no airtime. 0 = off."><input type="number" min={0} step="1" value={s.fleet.clock_warn_minutes} onChange={(e) => set("fleet.clock_warn_minutes", Number(e.target.value))} /></Field>
             <Field label="Expected firmware" hint="Older repeaters get an alert. Empty = off."><input value={s.fleet.expected_firmware} placeholder="1.11.0" onChange={(e) => set("fleet.expected_firmware", e.target.value)} /></Field>
           </div>
         </div>

@@ -97,6 +97,7 @@ class RepeaterPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=500)
     enabled: bool | None = None
     watch_only: bool | None = None
+    battery_type: str | None = Field(default=None, max_length=12)
 
 
 class BulkIn(BaseModel):
@@ -296,7 +297,8 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
     @app.get("/api/doctor")
     async def mesh_doctor():
         """Grade the local mesh from the last day of traffic and fleet checks, with what to fix first."""
-        return await asyncio.to_thread(doctor.examine, st.store, cfg.observer_name, dict(st.ingest.counts))
+        return await asyncio.to_thread(doctor.examine, st.store, cfg.observer_name, dict(st.ingest.counts), None,
+                                       cfg.battery_warn_hours or 48, cfg.clock_warn_minutes or 10)
 
     @app.get("/api/netgraph")
     async def mesh_graph(hours: int = 24):
@@ -977,6 +979,17 @@ def create_app(cfg: Config, station: Station | None = None) -> FastAPI:
         if not st.radio.connected:
             raise HTTPException(503, "The station radio isn't connected.")
         return {"started": st.fleet.poll_now()}
+
+    @app.post("/api/fleet/{rid}/clock-sync", dependencies=[Depends(operator)])
+    async def fleet_clock_sync(rid: int):
+        """Ask one repeater to set its clock from the station's. One login and one command over the air."""
+        if not st.radio.connected:
+            raise HTTPException(503, "The station radio isn't connected.")
+        return await st.fleet.sync_clock(rid)
+
+    @app.get("/api/fleet/battery-types")
+    def battery_types():
+        return battery.KINDS
 
     @app.get("/api/fleet/bulk/settings")
     def bulk_settings():

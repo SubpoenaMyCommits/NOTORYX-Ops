@@ -73,6 +73,7 @@ class Station:
             for n in self.demo.fleet:
                 if not self.store.one("SELECT 1 x FROM repeaters WHERE public_key = ?", (n["key"].hex(),)):
                     self.fleet.add(n["key"].hex(), n["name"], "demo")
+            self.demo.seed_fleet_history(self.store)
             if not self.store.one("SELECT 1 x FROM reports LIMIT 1"):
                 from .demo import CENTER
 

@@ -18,25 +18,123 @@ type Rep = {
   alerts: { kind: string; severity: string; message: string }[];
   node: { prefix: string } | null;
   watch_only: number;
+  battery_type?: string;
+  battery?: Forecast;
+  clock?: { offset_s: number | null; text: string | null };
   relay: { packets_24h: number; last_relay: number | null; neighbours: { prefix: string; packets: number }[] };
 };
+
+type Forecast = {
+  state: string; pct: number | null; hours_left: number | null; empty_at: number | null;
+  solar: boolean; confidence: string; text: string; per_day: number | null;
+};
+
+const BATTERY_KINDS: Record<string, string> = { liion: "Li-ion or LiPo", lifepo4: "LiFePO4", other: "Something else" };
+
+/** "36 h", "3 days": rounded, because the number behind it is an estimate. */
+function left(hours: number): string {
+  if (hours < 1) return "under 1 h";
+  return hours < 48 ? `${Math.round(hours)} h` : `${Math.round(hours / 24)} days`;
+}
+
+/** Short forecast for the table: what to expect, and how urgent it is. */
+function outlook(f: Forecast | undefined): [string, string] | null {
+  if (!f) return null;
+  const urgent = f.hours_left != null && f.hours_left <= 48;
+  const soon = f.hours_left != null && f.hours_left <= 168;
+  switch (f.state) {
+    case "draining": return [urgent ? "bad" : soon ? "warn" : "plain", `About ${left(f.hours_left!)} left`];
+    case "not_recharging": return [urgent ? "bad" : "warn", f.hours_left != null ? `Not recharging · ${left(f.hours_left)} left` : "Not recharging"];
+    case "solar_declining": return [urgent ? "bad" : "warn", `Nights getting lower · ${left(f.hours_left!)}`];
+    case "solar_ok": return ["ok", "Recharges daily"];
+    case "charging": return ["ok", "Charging"];
+    case "steady": return ["ok", "Steady"];
+    case "learning": return ["plain", "Learning"];
+    default: return null;
+  }
+}
 
 function statusOf(r: Rep): [string, string] {
   if (!r.enabled) return ["plain", "Paused"];
   if (r.watch_only) return r.alerts.find((a) => a.kind === "quiet") ? ["bad", "Quiet"] : r.last_heard ? ["info", "Watching"] : ["plain", "Not heard yet"];
   const sev = (k: string) => r.alerts.find((a) => a.kind === k);
   if (sev("quiet")) return ["bad", "Quiet"];
+  if (sev("battery_dying")) return ["bad", "Battery running out"];
   if (sev("low_battery")) return ["warn", "Low battery"];
+  if (sev("not_recharging")) return ["warn", "Not recharging"];
   if (sev("battery_falling")) return ["warn", "Battery falling"];
+  if (sev("clock_off")) return ["warn", "Clock is off"];
   if (sev("firmware")) return ["info", "Firmware behind"];
   if (r.last_poll && !r.last_poll.ok) return ["warn", "Last poll failed"];
   if (!r.last_ok) return ["plain", "Not polled yet"];
   return ["ok", "Healthy"];
 }
 
-function battPct(mv: number | null | undefined) {
-  if (!mv) return null;
-  return Math.max(0, Math.min(100, ((mv - 3300) / (4200 - 3300)) * 100));
+/** Battery forecast, clock and cell type for the selected repeater. */
+function Outlook({ rep, onChange, onMsg }: { rep: Rep; onChange: () => void; onMsg: (m: string) => void }) {
+  const f = rep.battery;
+  const [busy, setBusy] = useState(false);
+  const o = outlook(f);
+  const sync = () => {
+    if (!window.confirm(`Set the clock on ${rep.name} from this station? This sends one login and one command over the air.`)) return;
+    setBusy(true);
+    api<any>(`/api/fleet/${rep.id}/clock-sync`, { method: "POST" })
+      .then((r) => onMsg(r.ok ? `${rep.name}: clock set. The new reading shows after its next advert.` : `${rep.name} answered: ${r.reply}`))
+      .catch((e) => onMsg(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="card">
+      <h2>{rep.name} battery and clock</h2>
+      <div className="grid2">
+        <div>
+          <div className="row" style={{ alignItems: "baseline" }}>
+            <strong style={{ fontSize: 22 }}>{f?.pct != null ? `${f.pct}%` : "—"}</strong>
+            {o && <span className={`pill ${o[0]}`}>{o[1]}</span>}
+            {f?.solar && <span className="pill info">Solar</span>}
+          </div>
+          <p style={{ margin: "8px 0" }}>{f?.text || "No battery readings yet."}</p>
+          {f?.empty_at && (
+            <div className="small muted">
+              Estimated around {new Date(f.empty_at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}
+              {f.confidence === "low" ? " · rough estimate" : ""}
+            </div>
+          )}
+          <div className="small faint" style={{ marginTop: 8 }}>
+            Forecasts come from voltage history alone, so treat them as early warnings. Cold weather and heavy traffic drain faster.
+          </div>
+          <label className="row small" style={{ marginTop: 10 }}>
+            Battery type
+            <select
+              value={rep.battery_type || "liion"}
+              onChange={(e) => api(`/api/fleet/${rep.id}`, { method: "PATCH", body: { battery_type: e.target.value } }).then(onChange).catch((x) => onMsg(x.message))}
+            >
+              {Object.entries(BATTERY_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </label>
+        </div>
+        <div>
+          <div className="row" style={{ alignItems: "baseline" }}>
+            <strong>Clock</strong>
+            {rep.clock?.offset_s == null
+              ? <span className="pill plain">Not heard yet</span>
+              : rep.clock.text
+                ? <span className="pill warn">{rep.clock.text}</span>
+                : <span className="pill ok">On time</span>}
+          </div>
+          <p className="small muted" style={{ margin: "8px 0" }}>
+            Read from the time stamp in the repeater's own adverts, so it costs no airtime. Other nodes can ignore a repeater whose clock is wrong.
+          </p>
+          {rep.clock?.text && !rep.watch_only && (
+            <button disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Sync clock"}</button>
+          )}
+          {rep.clock?.text && rep.clock.offset_s != null && rep.clock.offset_s > 0 && (
+            <div className="small faint" style={{ marginTop: 6 }}>Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** A repeater the station only listens to: what it heard without asking. */
@@ -291,7 +389,7 @@ export default function Fleet() {
   const counts = {
     healthy: reps.filter((r) => statusOf(r)[1] === "Healthy").length,
     quiet: reps.filter((r) => statusOf(r)[1] === "Quiet").length,
-    battery: reps.filter((r) => ["Low battery", "Battery falling"].includes(statusOf(r)[1])).length,
+    battery: reps.filter((r) => r.alerts.some((a) => ["battery_dying", "low_battery", "battery_falling", "not_recharging"].includes(a.kind))).length,
   };
   const selected = reps.find((r) => r.id === sel);
 
@@ -326,14 +424,15 @@ export default function Fleet() {
         <table>
           <thead>
             <tr>
-              <th>Repeater</th><th>Status</th><th>Battery</th><th>Noise</th><th>Last SNR</th><th>Uptime</th><th>Firmware</th><th>Last heard</th><th></th>
+              <th>Repeater</th><th>Status</th><th>Battery</th><th>Outlook</th><th>Noise</th><th>Last SNR</th><th>Uptime</th><th>Firmware</th><th>Last heard</th><th></th>
             </tr>
           </thead>
           <tbody>
             {reps.map((r) => {
               const [cls, label] = statusOf(r);
               const mv = r.last_ok?.battery_mv;
-              const pct = battPct(mv);
+              const pct = r.battery?.pct ?? null;
+              const o = outlook(r.battery);
               return (
                 <tr key={r.id} className={`click ${sel === r.id ? "sel" : ""}`} onClick={() => setSel(r.id)}>
                   <td>
@@ -342,10 +441,14 @@ export default function Fleet() {
                   </td>
                   <td><span className={`pill ${cls}`}>{label}</span></td>
                   <td>
-                    {mv ? `${(mv / 1000).toFixed(2)} V` : "—"}
+                    {mv ? `${(mv / 1000).toFixed(2)} V` : "—"}{pct != null ? ` · ${pct}%` : ""}
                     {pct != null && (
                       <div className="bar"><i style={{ width: `${pct}%`, background: pct < 25 ? "var(--bad)" : pct < 50 ? "var(--warn)" : "var(--ok)" }} /></div>
                     )}
+                  </td>
+                  <td>
+                    {o ? <span className={`pill ${o[0]}`} title={r.battery?.text}>{o[1]}</span> : "—"}
+                    {r.clock?.text && <div className="small" style={{ color: "var(--warn)", marginTop: 3 }}>Clock {r.clock.text}</div>}
                   </td>
                   <td>{fmt(r.last_ok?.noise_floor)}</td>
                   <td>{fmt(r.last_ok?.last_snr, 1)}</td>
@@ -386,11 +489,12 @@ export default function Fleet() {
         </table>
         {reps.length === 0 && <div className="empty" style={{ padding: 16 }}>No repeaters yet. Add the ones you own below.</div>}
       </div>
+      {selected && !selected.watch_only && <Outlook rep={selected} onChange={reload} onMsg={setMsg} />}
       {selected && (selected.watch_only ? <Watched rep={selected} /> : <History rep={selected} />)}
       {selected?.alerts.length ? (
         <div className="card">
           <h2>Open alerts for {selected.name}</h2>
-          {selected.alerts.map((a) => <div key={a.kind} className="row"><span className={`pill ${a.severity === "danger" ? "bad" : a.severity === "warning" ? "warn" : "info"}`}>{a.kind.replace("_", " ")}</span>{a.message}</div>)}
+          {selected.alerts.map((a) => <div key={a.kind} className="row"><span className={`pill ${a.severity === "danger" ? "bad" : a.severity === "warning" ? "warn" : "info"}`}>{a.kind.replace(/_/g, " ")}</span>{a.message}</div>)}
         </div>
       ) : null}
       <div className="grid2">

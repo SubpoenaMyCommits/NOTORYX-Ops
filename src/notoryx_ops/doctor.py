@@ -12,12 +12,13 @@ import time
 from collections import Counter
 from typing import Any
 
-from . import analytics, netgraph
-from .store import PKT_NOT_IGNORED, Store
+from . import analytics, battery, netgraph
+from .store import NODE_NOT_IGNORED, PKT_NOT_IGNORED, Store
 
 WINDOW_H = 24
 GRADES = [(90, "A"), (80, "B"), (70, "C"), (60, "D"), (0, "F")]
-WEIGHTS = {"echo": 2, "chatty": 2, "floods": 2, "links": 2, "spof": 3, "fleet": 3, "prefixes": 1, "decode": 1}
+WEIGHTS = {"echo": 2, "chatty": 2, "floods": 2, "links": 2, "spof": 3, "fleet": 3, "batteries": 3, "clocks": 1,
+           "prefixes": 1, "decode": 1}
 
 
 def grade(score: float) -> str:
@@ -159,6 +160,65 @@ def check_fleet(store: Store, newest_fw: str | None = None) -> dict[str, Any]:
                   "Check these repeaters on the My fleet page.", findings)
 
 
+def check_batteries(store: Store, now: float, warn_hours: float = 48) -> dict[str, Any]:
+    """How long the fleet's batteries will last, from each repeater's voltage history."""
+    reps = [r for r in store.repeaters() if r.get("enabled")]
+    seen = 0
+    findings: list[dict[str, Any]] = []
+    penalty = 0.0
+    for r in reps:
+        pts = [(s["polled_at"], s["battery_mv"]) for s in
+               store.status_history(r["id"], now - battery.HISTORY_DAYS * 86400) if s["ok"] and s["battery_mv"]]
+        fc = battery.forecast(pts, now, r.get("battery_type") or "liion")
+        if fc["state"] in ("unknown", "learning"):
+            continue
+        seen += 1
+        name = r["name"] or r["public_key"][:8]
+        left = fc["hours_left"]
+        if left is not None and left <= warn_hours:
+            findings.append({"text": f"{name}: {fc['text']}", "key": r["public_key"], "hours_left": left})
+            penalty += 40
+        elif fc["state"] == "not_recharging":
+            findings.append({"text": f"{name}: {fc['text']}", "key": r["public_key"], "hours_left": left})
+            penalty += 25
+        elif left is not None and left <= 7 * 24:
+            findings.append({"text": f"{name}: {fc['text']}", "key": r["public_key"], "hours_left": left})
+            penalty += 10
+    if not seen:
+        return _check("batteries", "Batteries", None,
+                      "No battery history yet. Forecasts start after about a day of fleet checks.")
+    findings.sort(key=lambda f: f["hours_left"] if f["hours_left"] is not None else 1e9)
+    return _check("batteries", "Batteries", 100 - penalty,
+                  f"{len(findings)} of {seen} batteries need attention." if findings
+                  else f"All {seen} batteries are holding up.",
+                  "Visit the ones that are running out first. A repeater that stopped recharging usually has a "
+                  "covered or unplugged panel. These are estimates from voltage, so treat them as early warnings.",
+                  findings)
+
+
+def check_clocks(store: Store, now: float, warn_minutes: float = 10) -> dict[str, Any]:
+    """Repeater clocks, read from the timestamp in each advert the station heard live."""
+    rows = store.q(
+        "SELECT public_key, name, clock_offset_s FROM nodes WHERE node_type IN ('repeater','room')"
+        f" AND clock_offset_s IS NOT NULL AND last_advert > ? AND {NODE_NOT_IGNORED}", (now - WINDOW_H * 3600,))
+    if len(rows) < 2:
+        return _check("clocks", "Repeater clocks", None, "Not enough adverts heard yet to compare clocks.")
+    limit = max(1.0, warn_minutes) * 60
+    off = sorted((r for r in rows if abs(r["clock_offset_s"]) > limit), key=lambda r: -abs(r["clock_offset_s"]))
+    if len(off) > len(rows) * 0.8:
+        return _check("clocks", "Repeater clocks", 50,
+                      "Nearly every repeater looks off by a lot, which points at this computer's own clock.",
+                      "Check the date and time on the station computer.")
+    findings = [{"text": f"{r['name'] or r['public_key'][:8]} is {battery.clock_text(r['clock_offset_s'])}",
+                 "key": r["public_key"]} for r in off[:8]]
+    return _check("clocks", "Repeater clocks", 100 - 100 * len(off) / len(rows) * 2,
+                  f"{len(off)} of {len(rows)} repeater clocks are off by more than {round(limit / 60)} minutes." if off
+                  else f"All {len(rows)} repeater clocks are close to the right time.",
+                  "Other nodes can ignore adverts and messages from a repeater whose clock is wrong. If it's yours, "
+                  "use Sync clock on the My fleet page, or set the time from the repeater's admin screen in your app.",
+                  findings)
+
+
 def _ver(s: str) -> tuple:
     """Version number in a firmware string as a tuple, so v1.10 sorts after v1.9."""
     m = re.search(r"(\d+(?:\.\d+)+)", s or "")
@@ -186,7 +246,7 @@ def check_decode(counts: dict[str, int]) -> dict[str, Any]:
 
 
 def examine(store: Store, observer: str = "Station radio", counts: dict[str, int] | None = None,
-            now: float | None = None) -> dict[str, Any]:
+            now: float | None = None, warn_hours: float = 48, clock_minutes: float = 10) -> dict[str, Any]:
     """Run every check and grade the mesh."""
     now = now or time.time()
     since = now - WINDOW_H * 3600
@@ -194,6 +254,8 @@ def examine(store: Store, observer: str = "Station radio", counts: dict[str, int
     checks = [
         check_spof(g),
         check_fleet(store),
+        check_batteries(store, now, warn_hours),
+        check_clocks(store, now, clock_minutes),
         check_echo(store, since, observer),
         check_chatty(store, since),
         check_floods(store, since),

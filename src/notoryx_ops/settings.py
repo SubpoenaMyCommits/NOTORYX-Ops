@@ -45,6 +45,7 @@ def public_view(cfg: Config) -> dict[str, Any]:
         "fleet": {
             "poll_minutes": cfg.poll_minutes, "stagger_seconds": cfg.stagger_seconds, "quiet_hours": cfg.quiet_hours,
             "low_battery_volts": cfg.low_battery_volts, "expected_firmware": cfg.expected_firmware,
+            "battery_warn_hours": cfg.battery_warn_hours, "clock_warn_minutes": cfg.clock_warn_minutes,
         },
         "alerts": {
             "discord_webhook_set": bool(cfg.discord_webhook), "webhook_url": cfg.webhook_url,
@@ -158,6 +159,8 @@ def apply_changes(cfg: Config, data: dict[str, Any]) -> list[str]:
         new["stagger_seconds"] = _int(fl.get("stagger_seconds", cfg.stagger_seconds), 5, 600, "Seconds between repeaters")
         new["quiet_hours"] = _num(fl.get("quiet_hours", cfg.quiet_hours), 0.5, 168, "Quiet after hours")
         new["low_battery_volts"] = _num(fl.get("low_battery_volts", cfg.low_battery_volts), 2.5, 5, "Low battery volts")
+        new["battery_warn_hours"] = _num(fl.get("battery_warn_hours", cfg.battery_warn_hours), 0, 720, "Battery warning hours")
+        new["clock_warn_minutes"] = _num(fl.get("clock_warn_minutes", cfg.clock_warn_minutes), 0, 1440, "Clock warning minutes")
         new["expected_firmware"] = _text(fl.get("expected_firmware", cfg.expected_firmware), "Expected firmware", 30)
     if al:
         if al.get("discord_webhook") is not None:
@@ -307,6 +310,8 @@ def to_toml(cfg: Config) -> str:
         f"stagger_seconds = {cfg.stagger_seconds}",
         f"quiet_hours = {float(cfg.quiet_hours)}",
         f"low_battery_volts = {float(cfg.low_battery_volts)}",
+        f"battery_warn_hours = {float(cfg.battery_warn_hours)}",
+        f"clock_warn_minutes = {float(cfg.clock_warn_minutes)}",
         f"expected_firmware = {_q(cfg.expected_firmware)}",
         "",
         "[alerts]",

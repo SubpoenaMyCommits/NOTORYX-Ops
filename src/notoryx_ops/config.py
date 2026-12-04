@@ -60,6 +60,10 @@ stagger_seconds = 20
 quiet_hours = 3
 # Alert when battery drops under this many volts.
 low_battery_volts = 3.6
+# Alert when a battery is forecast to run out within this many hours. 0 = off.
+battery_warn_hours = 48
+# Alert when a repeater's clock is off by more than this many minutes. 0 = off.
+clock_warn_minutes = 10
 # Firmware version you expect. Repeaters reporting an older one get an alert. Empty = off.
 expected_firmware = ""
 
@@ -179,6 +183,8 @@ class Config:
     stagger_seconds: int = 20
     quiet_hours: float = 3
     low_battery_volts: float = 3.6
+    battery_warn_hours: float = 48
+    clock_warn_minutes: float = 10
     expected_firmware: str = ""
     discord_webhook: str = ""
     webhook_url: str = ""
@@ -277,6 +283,8 @@ def load(path: Path | None = None) -> Config:
         stagger_seconds=int(fl.get("stagger_seconds", 20)),
         quiet_hours=float(fl.get("quiet_hours", 3)),
         low_battery_volts=float(fl.get("low_battery_volts", 3.6)),
+        battery_warn_hours=float(fl.get("battery_warn_hours", 48)),
+        clock_warn_minutes=float(fl.get("clock_warn_minutes", 10)),
         expected_firmware=str(fl.get("expected_firmware", "")),
         discord_webhook=al.get("discord_webhook", ""),
         webhook_url=al.get("webhook_url", ""),
