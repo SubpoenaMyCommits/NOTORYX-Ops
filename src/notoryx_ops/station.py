@@ -60,6 +60,9 @@ class Station:
         from .share import RadioShare
 
         self.share = RadioShare(cfg, self)
+        from .linked import LinkedStations
+
+        self.linked = LinkedStations(cfg, self.fleet.overview)
         from . import addons
 
         self.addons = addons.load(self, addon_factories)
@@ -73,6 +76,8 @@ class Station:
             for n in self.demo.fleet:
                 if not self.store.one("SELECT 1 x FROM repeaters WHERE public_key = ?", (n["key"].hex(),)):
                     self.fleet.add(n["key"].hex(), n["name"], "demo")
+            self.demo.seed_fleet_history(self.store)
+            self.linked.demo_peers = self.demo.linked_peers()
             if not self.store.one("SELECT 1 x FROM reports LIMIT 1"):
                 from .demo import CENTER
 
@@ -87,6 +92,7 @@ class Station:
         self.ha.start()
         self.pg.start()
         self.stats_push.start()
+        self.linked.start()
         self._watch = asyncio.create_task(self._watch_radio(), name="radio-watch")
         await self.share.start()
         for a in self.addons:
@@ -124,6 +130,7 @@ class Station:
         push_before = (self.cfg.stats_push_enabled, self.cfg.stats_push_url, self.cfg.stats_push_token)
         mqtt_before = [asdict(m) for m in self.cfg.mqtt]
         share_before = (self.cfg.share_enabled, self.cfg.share_port)
+        linked_before = (self.cfg.linked_enabled, self.cfg.linked_code, self.cfg.linked_url)
         restart = settings.apply_changes(self.cfg, data)
         settings.save(self.cfg)
 
@@ -158,6 +165,10 @@ class Station:
         if (self.cfg.stats_push_enabled, self.cfg.stats_push_url, self.cfg.stats_push_token) != push_before:
             self.stats_push.stop()
             self.stats_push.start()
+        if (self.cfg.linked_enabled, self.cfg.linked_code, self.cfg.linked_url) != linked_before:
+            self.linked.stop()
+            self.linked.last_sent = None
+            self.linked.start()
         if not self.cfg.network_share_enabled:
             self.net_share.clear()  # turning it off drops anything not yet sent
         if (self.cfg.share_enabled, self.cfg.share_port) != share_before:
@@ -176,6 +187,7 @@ class Station:
         self.ha.stop()
         self.pg.stop()
         self.stats_push.stop()
+        self.linked.stop()
         self.net_share.stop()
         for a in self.addons:
             try:

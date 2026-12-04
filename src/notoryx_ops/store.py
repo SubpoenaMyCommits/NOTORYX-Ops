@@ -12,7 +12,7 @@ from typing import Any
 
 from .decoder import valid_position
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # SQL conditions that leave out nodes on the ignore list. A packet without a node key
 # (anything but an advert) can't be tied to one node, so it always stays.
@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS nodes (
   last_advert REAL,
   adverts INTEGER NOT NULL DEFAULT 0,
   best_snr REAL,
-  direct_observers TEXT NOT NULL DEFAULT '[]'
+  direct_observers TEXT NOT NULL DEFAULT '[]',
+  clock_offset_s REAL
 );
 CREATE INDEX IF NOT EXISTS nodes_prefix ON nodes(prefix);
 
@@ -92,7 +93,8 @@ CREATE TABLE IF NOT EXISTS repeaters (
   notes TEXT NOT NULL DEFAULT '',
   enabled INTEGER NOT NULL DEFAULT 1,
   watch_only INTEGER NOT NULL DEFAULT 0,
-  added_at REAL NOT NULL
+  added_at REAL NOT NULL,
+  battery_type TEXT NOT NULL DEFAULT 'liion'
 );
 
 CREATE TABLE IF NOT EXISTS repeater_status (
@@ -184,16 +186,21 @@ class Store:
             if "last_advert" not in cols:
                 self.db.execute("ALTER TABLE nodes ADD COLUMN last_advert REAL")
                 self.db.execute("UPDATE nodes SET last_advert = last_seen")
+            if "clock_offset_s" not in cols:
+                self.db.execute("ALTER TABLE nodes ADD COLUMN clock_offset_s REAL")
         if "repeaters" in tables:
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(repeaters)")}
             if "watch_only" not in cols:
                 self.db.execute("ALTER TABLE repeaters ADD COLUMN watch_only INTEGER NOT NULL DEFAULT 0")
+            if "battery_type" not in cols:
+                self.db.execute("ALTER TABLE repeaters ADD COLUMN battery_type TEXT NOT NULL DEFAULT 'liion'")
 
     def _migrate(self) -> None:
         """Record the schema version. Each step brings a database up from the version before it.
 
         1 -> 2: the ignored_nodes table, which the schema script above already created.
         2 -> 3: the node_telemetry table, which the schema script above already created.
+        3 -> 4: nodes.clock_offset_s and repeaters.battery_type, added by _add_missing_columns.
         """
         row = self.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
         have = int(row[0]) if row else 0
@@ -341,7 +348,9 @@ class Store:
                                                                        - after["db_bytes"] - after["wal_bytes"])}
 
     # ---- nodes ---------------------------------------------------------
-    def upsert_node(self, key: str, name, node_type, lat, lon, advert_ts, now, snr, direct_observer=None):
+    def upsert_node(self, key: str, name, node_type, lat, lon, advert_ts, now, snr, direct_observer=None,
+                    clock_offset=None):
+        """clock_offset is the advert's own timestamp minus the time it was heard, for adverts heard live."""
         if not valid_position(lat, lon):
             lat = lon = None
         cur = self.one("SELECT * FROM nodes WHERE public_key = ?", (key,))
@@ -349,8 +358,9 @@ class Store:
             obs = [direct_observer] if direct_observer else []
             self.x(
                 "INSERT INTO nodes(public_key, prefix, name, node_type, lat, lon, first_seen, last_seen,"
-                " advert_ts, last_advert, adverts, best_snr, direct_observers) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)",
-                (key, key[:2], name, node_type, lat, lon, now, now, advert_ts, now, snr, json.dumps(obs)),
+                " advert_ts, last_advert, adverts, best_snr, direct_observers, clock_offset_s)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,?)",
+                (key, key[:2], name, node_type, lat, lon, now, now, advert_ts, now, snr, json.dumps(obs), clock_offset),
             )
             return
         obs = json.loads(cur["direct_observers"])
@@ -363,8 +373,9 @@ class Store:
             "UPDATE nodes SET name = COALESCE(?, name), node_type = COALESCE(?, node_type),"
             " lat = COALESCE(?, lat), lon = COALESCE(?, lon), last_seen = MAX(last_seen, ?),"
             " last_advert = MAX(COALESCE(last_advert, 0), ?), advert_ts = MAX(COALESCE(advert_ts,0), ?),"
-            " adverts = adverts + 1, best_snr = ?, direct_observers = ? WHERE public_key = ?",
-            (name, node_type, lat, lon, now, now, advert_ts or 0, best, json.dumps(obs), key),
+            " adverts = adverts + 1, best_snr = ?, direct_observers = ?,"
+            " clock_offset_s = COALESCE(?, clock_offset_s) WHERE public_key = ?",
+            (name, node_type, lat, lon, now, now, advert_ts or 0, best, json.dumps(obs), clock_offset, key),
         )
 
     def touch_prefix(self, prefix: str, now: float) -> None:

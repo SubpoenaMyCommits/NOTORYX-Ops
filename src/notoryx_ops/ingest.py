@@ -121,7 +121,9 @@ class Ingest:
             a = pkt.advert
             direct = observer if pkt.hops == 0 else None
             self.store.upsert_node(
-                a.public_key, a.name, a.node_type, a.lat, a.lon, a.timestamp, now, snr if direct else None, direct
+                a.public_key, a.name, a.node_type, a.lat, a.lon, a.timestamp, now, snr if direct else None, direct,
+                # Only an advert heard as it happens says anything about the sender's clock.
+                clock_offset=a.timestamp - now if received_at is None and a.timestamp else None,
             )
             if self.field and not self.store.is_ignored(a.public_key):
                 self.field.on_advert(a.public_key, a.lat, a.lon, now)

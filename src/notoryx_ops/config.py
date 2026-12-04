@@ -60,6 +60,10 @@ stagger_seconds = 20
 quiet_hours = 3
 # Alert when battery drops under this many volts.
 low_battery_volts = 3.6
+# Alert when a battery is forecast to run out within this many hours. 0 = off.
+battery_warn_hours = 48
+# Alert when a repeater's clock is off by more than this many minutes. 0 = off.
+clock_warn_minutes = 10
 # Firmware version you expect. Repeaters reporting an older one get an alert. Empty = off.
 expected_firmware = ""
 
@@ -71,6 +75,14 @@ webhook_url = ""
 webhook_secret = ""
 # Alert when the station's own radio has been disconnected this many minutes. 0 = off.
 radio_lost_minutes = 5
+
+[linked]
+# Linked stations: pool fleet health (battery, forecast, clock, last check) with other stations
+# that hold the same group code. Encrypted on this station before it leaves; passwords, keys,
+# positions and messages are never sent. Set it up on the Linked stations page.
+enabled = false
+group_code = ""
+relay_url = "https://stats.meshmayhem.org"
 
 [share]
 # Let one app on your local network use the station radio over TCP (MeshCore companion protocol).
@@ -179,6 +191,8 @@ class Config:
     stagger_seconds: int = 20
     quiet_hours: float = 3
     low_battery_volts: float = 3.6
+    battery_warn_hours: float = 48
+    clock_warn_minutes: float = 10
     expected_firmware: str = ""
     discord_webhook: str = ""
     webhook_url: str = ""
@@ -186,6 +200,9 @@ class Config:
     radio_lost_minutes: float = 5
     mqtt: list[MqttSource] = field(default_factory=list)
     share_enabled: bool = False
+    linked_enabled: bool = False
+    linked_code: str = ""
+    linked_url: str = "https://stats.meshmayhem.org"
     share_host: str = "0.0.0.0"
     share_port: int = 5050
     terrain_source: str = "glo90"
@@ -250,6 +267,7 @@ def load(path: Path | None = None) -> Config:
     fl, al = raw.get("fleet", {}), raw.get("alerts", {})
     tr = raw.get("terrain", {})
     sh = raw.get("share", {})
+    ln = raw.get("linked", {})
     ig, ha, pg = raw.get("integrations", {}), raw.get("homeassistant", {}), raw.get("postgres", {})
     data_dir = Path(st.get("data_dir", "data")).expanduser()
     if not data_dir.is_absolute():
@@ -277,12 +295,17 @@ def load(path: Path | None = None) -> Config:
         stagger_seconds=int(fl.get("stagger_seconds", 20)),
         quiet_hours=float(fl.get("quiet_hours", 3)),
         low_battery_volts=float(fl.get("low_battery_volts", 3.6)),
+        battery_warn_hours=float(fl.get("battery_warn_hours", 48)),
+        clock_warn_minutes=float(fl.get("clock_warn_minutes", 10)),
         expected_firmware=str(fl.get("expected_firmware", "")),
         discord_webhook=al.get("discord_webhook", ""),
         webhook_url=al.get("webhook_url", ""),
         webhook_secret=al.get("webhook_secret", ""),
         radio_lost_minutes=float(al.get("radio_lost_minutes", 5)),
         share_enabled=bool(sh.get("enabled", False)),
+        linked_enabled=bool(ln.get("enabled", False)),
+        linked_code=str(ln.get("group_code", "")),
+        linked_url=str(ln.get("relay_url", "") or "https://stats.meshmayhem.org"),
         share_host=str(sh.get("host", "0.0.0.0")),
         share_port=int(sh.get("port", 5050)),
         mqtt=[MqttSource(**m) for m in raw.get("mqtt", [])],

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 import random
 import struct
 import time
@@ -26,10 +27,36 @@ REPEATERS = [
     ("Demo Fire Station", -0.05, -0.06),
     ("Demo Hilltop", 0.08, -0.07),
     ("Demo Barn", -0.09, 0.09),
+    ("Demo North Pass", 0.17, 0.02),
 ]
+# Repeaters that reach the station through one gate repeater only, so the link map and
+# Mesh Doctor have single points of failure to show. Gate name -> repeaters behind it.
+SPURS = {
+    "Demo North Pass": [("Demo Lake Cabin", 0.27, -0.04), ("Demo Fire Lookout", 0.31, 0.07), ("Demo Ski Hut", 0.24, 0.13)],
+    "Demo Barn": [("Demo Quarry", -0.19, 0.15), ("Demo River Bridge", -0.22, 0.04)],
+}
 COMPANIONS = ["Demo Hiker", "Demo Truck", "Demo Base", "Demo Kitchen", "Demo Tower Crew", "Demo Field Kit"]
 CHATTER = ["checking in", "anyone copy?", "testing from the trail", "signal is good here", "heading out",
            "repeater check", "weather looks clear", "back at base"]
+
+
+def demo_battery_mv(idx: int, t: float, now: float) -> int:
+    """Made-up battery voltage for the demo fleet, one story per repeater, so every forecast has an example.
+
+    0: mains powered and steady. 1: solar, recharges every day. 2: draining, about two days left.
+    3: solar that stopped recharging two and a half days ago.
+    """
+    ago_h = (now - t) / 3600
+    sun = math.sin((t % 86400) / 86400 * 2 * math.pi - math.pi / 2)  # low before dawn, high mid afternoon
+    if idx == 1:
+        return round(3960 + 110 * sun)
+    if idx == 2:
+        return round(3722 + 1.85 * ago_h)
+    if idx == 3:
+        if ago_h > 60:
+            return round(3900 + 100 * sun)
+        return round(3800 - 1.2 * (60 - ago_h))
+    return 4150
 
 
 def _key(name: str) -> bytes:
@@ -40,6 +67,7 @@ class DemoNetwork:
     def __init__(self, ingest: Ingest, seed: int = 7):
         self.ingest = ingest
         self.rng = random.Random(seed)
+        self.t0 = time.time()
         self.nodes: list[dict[str, Any]] = []
         for name, dlat, dlon in REPEATERS:
             self.nodes.append({"name": name, "key": _key(name), "type": 2,
@@ -52,6 +80,14 @@ class DemoNetwork:
                                "lat": CENTER[0] + self.rng.uniform(-0.1, 0.1) + (0.25 if far else 0),
                                "lon": CENTER[1] + self.rng.uniform(-0.1, 0.1)})
         self.repeaters = [n for n in self.nodes if n["type"] == 2]
+        by_name = {n["name"]: n for n in self.repeaters}
+        self.spur: list[dict[str, Any]] = []
+        for gate, behind in SPURS.items():
+            for name, dlat, dlon in behind:
+                node = {"name": name, "key": _key(name), "type": 2, "gate": by_name[gate],
+                        "lat": CENTER[0] + dlat, "lon": CENTER[1] + dlon}
+                self.spur.append(node)
+                self.nodes.append(node)
         self.observers = ["Demo Observer North", "Demo Observer South", "Station radio"]
         self._task: asyncio.Task | None = None
 
@@ -62,12 +98,26 @@ class DemoNetwork:
 
     def advert(self, node: dict[str, Any], hops: int) -> bytes:
         app = decoder.encode_advert_app_data(node["type"], node["name"], node["lat"], node["lon"])
-        payload = node["key"] + struct.pack("<I", int(time.time())) + bytes(64) + app
+        # Demo Hilltop's clock was never set properly, so the clock check has something to show.
+        stamp = int(time.time()) - (3 * 3600 + 420 if node["name"] == "Demo Hilltop" else 0)
+        payload = node["key"] + struct.pack("<I", stamp) + bytes(64) + app
         return decoder.encode_packet(1, 0x04, self._path(hops), payload)
 
     def _path(self, hops: int) -> list[bytes]:
         live = [r for r in self.repeaters if r is not self.repeaters[0]]
         return [self.rng.choice(live)["key"][:1] for _ in range(hops)]
+
+    def spur_packet(self) -> bytes:
+        """Traffic from behind a gate: it always crosses the gate before the rest of the mesh."""
+        node = self.rng.choice(self.spur)
+        gate = [node["gate"]["key"][:1]] + self._path(self.rng.randint(0, 2))
+        if self.rng.random() < 0.4:
+            app = decoder.encode_advert_app_data(node["type"], node["name"], node["lat"], node["lon"])
+            payload = node["key"] + struct.pack("<I", int(time.time())) + bytes(64) + app
+            return decoder.encode_packet(1, 0x04, gate, payload)
+        sender = self.rng.choice([n for n in self.nodes if n["type"] == 1])
+        payload = encrypt_group_text(PUBLIC_CHANNEL_KEY, int(time.time()), sender["name"], self.rng.choice(CHATTER))
+        return decoder.encode_packet(1, 0x05, [node["key"][:1]] + gate, payload)
 
     def group_text(self) -> bytes:
         sender = self.rng.choice([n for n in self.nodes if n["type"] == 1])
@@ -76,7 +126,7 @@ class DemoNetwork:
         return decoder.encode_packet(1, 0x05, self._path(self.rng.randint(0, 4)), payload)
 
     def direct(self) -> bytes:
-        a, b = self.rng.sample([n for n in self.nodes if n is not self.repeaters[0]], 2)
+        a, b = self.rng.sample([n for n in self.nodes if n is not self.repeaters[0] and "gate" not in n], 2)
         payload = a["key"][:1] + b["key"][:1] + bytes(self.rng.getrandbits(8) for _ in range(18))
         ptype = self.rng.choice([0x02, 0x02, 0x00, 0x01])
         return decoder.encode_packet(2, ptype, self._path(self.rng.randint(1, 3)), payload)
@@ -92,8 +142,10 @@ class DemoNetwork:
 
     def one(self, at: float | None = None) -> None:
         roll = self.rng.random()
-        if roll < 0.25:
-            node = self.rng.choice([n for n in self.nodes if n is not self.repeaters[0]])
+        if roll < 0.12:
+            self.emit(self.spur_packet(), at)
+        elif roll < 0.25:
+            node = self.rng.choice([n for n in self.nodes if n is not self.repeaters[0] and "gate" not in n])
             self.emit(self.advert(node, 0 if self.rng.random() < 0.4 else self.rng.randint(1, 4)), at)
         elif roll < 0.55:
             self.emit(self.group_text(), at)
@@ -105,12 +157,60 @@ class DemoNetwork:
     def backfill(self, hours: int = 24, per_hour: int = 40) -> None:
         now = time.time()
         for node in self.nodes:
-            self.emit(self.advert(node, 0), now - hours * 3600)
+            if "gate" not in node:
+                self.emit(self.advert(node, 0), now - hours * 3600)
         for _ in range(hours * per_hour):
             self.one(now - self.rng.uniform(0, hours * 3600))
 
+    def seed_fleet_history(self, store: Any, days: int = 7, every_s: int = 1800) -> None:
+        """A week of made-up status history for the demo fleet, so forecasts work from the first minute."""
+        now = self.t0
+        for idx, node in enumerate(self.fleet):
+            rep = store.one("SELECT id FROM repeaters WHERE public_key = ?", (node["key"].hex(),))
+            if not rep or store.one("SELECT 1 x FROM repeater_status WHERE repeater_id = ?", (rep["id"],)):
+                continue
+            t = now - days * 86400
+            while t < now - every_s:
+                store.add_status(rep["id"], {"polled_at": t, "ok": 1, "battery_mv": demo_battery_mv(idx, t, now),
+                                             "noise_floor": self.rng.randint(-116, -104),
+                                             "last_snr": self.rng.randint(-20, 40) / 4,
+                                             "uptime_s": int(20 * 86400 - (now - t))})
+                t += every_s
+
+    def linked_peers(self) -> list[dict[str, Any]]:
+        """Two invented stations for the Linked stations page. The north one reaches Ridge Top, which this
+        station can't, so the page shows a reading covered by another station."""
+        now = time.time()
+        by = {n["name"]: n["key"].hex() for n in self.nodes}
+
+        def rep(name: str, mv: int, pct: int, state: str, text: str, hours: float | None = None,
+                solar: bool = False, clock: str | None = None, mins: int = 9) -> dict[str, Any]:
+            return {"key": by[name], "name": name, "checked_at": now - mins * 60, "last_heard": now - mins * 60,
+                    "poll_ok": True, "watch_only": False, "battery_mv": mv, "pct": pct, "state": state, "text": text,
+                    "hours_left": hours, "empty_at": now + hours * 3600 if hours else None, "solar": solar,
+                    "clock": clock, "firmware": "v1.11.0", "noise_floor": -110, "uptime_s": 900000, "alerts": []}
+
+        return [
+            {"id": "demo-north", "station": "Demo Station North", "version": "", "sent_at": now - 240, "repeaters": [
+                rep("Demo Ridge Top", 3705, 14, "draining", "Draining: about 21 h left at this rate.", 21),
+                rep("Demo North Pass", 4010, 79, "solar_ok", "Recharges every day and holds through the night.", solar=True),
+                rep("Demo Lake Cabin", 3890, 63, "solar_declining",
+                    "Recharges each day, but each night ends lower: about 6 days until it doesn't make it through the night.",
+                    140, solar=True),
+                rep("Demo Ski Hut", 4150, 94, "steady", "Steady: no drain worth worrying about."),
+            ]},
+            {"id": "demo-south", "station": "Demo Station South", "version": "", "sent_at": now - 660, "repeaters": [
+                rep("Demo Barn", 3960, 72, "solar_ok", "Recharges every day and holds through the night.", solar=True, mins=14),
+                rep("Demo Quarry", 3840, 50, "steady", "Steady: no drain worth worrying about.", clock="2 days behind", mins=14),
+                rep("Demo River Bridge", 3760, 28, "not_recharging", "Stopped recharging: about 4 days left at this rate.",
+                    96, solar=True, mins=14),
+            ]},
+        ]
+
     def start(self) -> None:
         async def run():
+            for node in self.repeaters[1:]:
+                self.emit(self.advert(node, 0))
             while True:
                 await asyncio.sleep(self.rng.uniform(1.5, 5))
                 self.one()
@@ -125,7 +225,7 @@ class DemoRadio:
         self.net = net
         self.state = "connected"
         self.cfg = None
-        self._battery = {n["key"].hex(): 4150 - i * 220 for i, n in enumerate(net.fleet)}
+        self._fleet_idx = {n["key"].hex(): i for i, n in enumerate(net.fleet)}
         self._since = time.time()
 
     enabled = True
@@ -165,8 +265,8 @@ class DemoRadio:
     async def status(self, key: str) -> dict[str, Any]:
         await asyncio.sleep(0.3)
         self._check(key)
-        self._battery[key] = self._battery.get(key, 4000) - random.randint(0, 25)
-        return {"bat": self._battery[key], "tx_queue_len": 0, "noise_floor": random.randint(-116, -104),
+        return {"bat": demo_battery_mv(self._fleet_idx.get(key, 0), time.time(), self.net.t0),
+                "tx_queue_len": 0, "noise_floor": random.randint(-116, -104),
                 "last_rssi": random.randint(-110, -70), "nb_recv": random.randint(5000, 9000),
                 "nb_sent": random.randint(2000, 4000), "airtime": random.randint(600, 2400),
                 "uptime": random.randint(86400, 40 * 86400), "last_snr": random.randint(-20, 40) / 4,
@@ -261,4 +361,6 @@ class DemoRadio:
             return "> 12"
         if cmd.startswith("set "):
             return "OK"
+        if cmd == "clock sync":
+            return "OK - clock set"
         return "Unknown command"
