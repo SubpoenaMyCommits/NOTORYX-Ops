@@ -67,6 +67,7 @@ class DemoNetwork:
     def __init__(self, ingest: Ingest, seed: int = 7):
         self.ingest = ingest
         self.rng = random.Random(seed)
+        self.t0 = time.time()
         self.nodes: list[dict[str, Any]] = []
         for name, dlat, dlon in REPEATERS:
             self.nodes.append({"name": name, "key": _key(name), "type": 2,

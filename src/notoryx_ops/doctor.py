@@ -246,7 +246,7 @@ def check_decode(counts: dict[str, int]) -> dict[str, Any]:
 
 
 def examine(store: Store, observer: str = "Station radio", counts: dict[str, int] | None = None,
-            now: float | None = None) -> dict[str, Any]:
+            now: float | None = None, warn_hours: float = 48, clock_minutes: float = 10) -> dict[str, Any]:
     """Run every check and grade the mesh."""
     now = now or time.time()
     since = now - WINDOW_H * 3600

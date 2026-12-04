@@ -200,6 +200,9 @@ class Config:
     radio_lost_minutes: float = 5
     mqtt: list[MqttSource] = field(default_factory=list)
     share_enabled: bool = False
+    linked_enabled: bool = False
+    linked_code: str = ""
+    linked_url: str = "https://stats.meshmayhem.org"
     share_host: str = "0.0.0.0"
     share_port: int = 5050
     terrain_source: str = "glo90"

@@ -160,6 +160,8 @@ def apply_changes(cfg: Config, data: dict[str, Any]) -> list[str]:
         new["stagger_seconds"] = _int(fl.get("stagger_seconds", cfg.stagger_seconds), 5, 600, "Seconds between repeaters")
         new["quiet_hours"] = _num(fl.get("quiet_hours", cfg.quiet_hours), 0.5, 168, "Quiet after hours")
         new["low_battery_volts"] = _num(fl.get("low_battery_volts", cfg.low_battery_volts), 2.5, 5, "Low battery volts")
+        new["battery_warn_hours"] = _num(fl.get("battery_warn_hours", cfg.battery_warn_hours), 0, 720, "Battery warning hours")
+        new["clock_warn_minutes"] = _num(fl.get("clock_warn_minutes", cfg.clock_warn_minutes), 0, 1440, "Clock warning minutes")
         new["expected_firmware"] = _text(fl.get("expected_firmware", cfg.expected_firmware), "Expected firmware", 30)
     if al:
         if al.get("discord_webhook") is not None:

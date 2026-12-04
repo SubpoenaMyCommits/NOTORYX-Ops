@@ -128,6 +128,9 @@ class Fleet:
                                   (r["public_key"],))
             out.append({**r, "last_poll": last, "last_ok": ok, "node": node, "relay": self.relay_stats(r["public_key"], now),
                         "firmware": (fw or {}).get("firmware"), "alerts": alerts,
+                        "battery": self.alerts.forecast(r, now),
+                        "clock": {"offset_s": (node or {}).get("clock_offset_s"),
+                                  "text": battery.clock_text((node or {}).get("clock_offset_s"))},
                         "last_heard": max([t for t in ((node or {}).get("last_advert"), (ok or {}).get("polled_at")) if t] or [0]) or None,
                         "now": now})
         return out

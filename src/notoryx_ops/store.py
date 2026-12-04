@@ -186,6 +186,8 @@ class Store:
             if "last_advert" not in cols:
                 self.db.execute("ALTER TABLE nodes ADD COLUMN last_advert REAL")
                 self.db.execute("UPDATE nodes SET last_advert = last_seen")
+            if "clock_offset_s" not in cols:
+                self.db.execute("ALTER TABLE nodes ADD COLUMN clock_offset_s REAL")
         if "repeaters" in tables:
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(repeaters)")}
             if "watch_only" not in cols:

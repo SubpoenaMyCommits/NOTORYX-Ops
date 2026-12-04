@@ -389,7 +389,7 @@ export default function Fleet() {
   const counts = {
     healthy: reps.filter((r) => statusOf(r)[1] === "Healthy").length,
     quiet: reps.filter((r) => statusOf(r)[1] === "Quiet").length,
-    battery: reps.filter((r) => ["Low battery", "Battery falling"].includes(statusOf(r)[1])).length,
+    battery: reps.filter((r) => r.alerts.some((a) => ["battery_dying", "low_battery", "battery_falling", "not_recharging"].includes(a.kind))).length,
   };
   const selected = reps.find((r) => r.id === sel);
 

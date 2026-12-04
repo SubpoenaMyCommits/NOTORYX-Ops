@@ -130,6 +130,7 @@ class Station:
         push_before = (self.cfg.stats_push_enabled, self.cfg.stats_push_url, self.cfg.stats_push_token)
         mqtt_before = [asdict(m) for m in self.cfg.mqtt]
         share_before = (self.cfg.share_enabled, self.cfg.share_port)
+        linked_before = (self.cfg.linked_enabled, self.cfg.linked_code, self.cfg.linked_url)
         restart = settings.apply_changes(self.cfg, data)
         settings.save(self.cfg)
 
