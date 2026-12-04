@@ -225,7 +225,7 @@ class DemoRadio:
         self.net = net
         self.state = "connected"
         self.cfg = None
-        self._battery = {n["key"].hex(): 4150 - i * 220 for i, n in enumerate(net.fleet)}
+        self._fleet_idx = {n["key"].hex(): i for i, n in enumerate(net.fleet)}
         self._since = time.time()
 
     enabled = True
