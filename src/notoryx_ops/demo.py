@@ -142,8 +142,10 @@ class DemoNetwork:
 
     def one(self, at: float | None = None) -> None:
         roll = self.rng.random()
-        if roll < 0.25:
-            node = self.rng.choice([n for n in self.nodes if n is not self.repeaters[0]])
+        if roll < 0.12:
+            self.emit(self.spur_packet(), at)
+        elif roll < 0.25:
+            node = self.rng.choice([n for n in self.nodes if n is not self.repeaters[0] and "gate" not in n])
             self.emit(self.advert(node, 0 if self.rng.random() < 0.4 else self.rng.randint(1, 4)), at)
         elif roll < 0.55:
             self.emit(self.group_text(), at)

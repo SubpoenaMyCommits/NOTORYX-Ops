@@ -489,6 +489,7 @@ export default function Fleet() {
         </table>
         {reps.length === 0 && <div className="empty" style={{ padding: 16 }}>No repeaters yet. Add the ones you own below.</div>}
       </div>
+      {selected && !selected.watch_only && <Outlook rep={selected} onChange={reload} onMsg={setMsg} />}
       {selected && (selected.watch_only ? <Watched rep={selected} /> : <History rep={selected} />)}
       {selected?.alerts.length ? (
         <div className="card">

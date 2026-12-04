@@ -373,8 +373,9 @@ class Store:
             "UPDATE nodes SET name = COALESCE(?, name), node_type = COALESCE(?, node_type),"
             " lat = COALESCE(?, lat), lon = COALESCE(?, lon), last_seen = MAX(last_seen, ?),"
             " last_advert = MAX(COALESCE(last_advert, 0), ?), advert_ts = MAX(COALESCE(advert_ts,0), ?),"
-            " adverts = adverts + 1, best_snr = ?, direct_observers = ? WHERE public_key = ?",
-            (name, node_type, lat, lon, now, now, advert_ts or 0, best, json.dumps(obs), key),
+            " adverts = adverts + 1, best_snr = ?, direct_observers = ?,"
+            " clock_offset_s = COALESCE(?, clock_offset_s) WHERE public_key = ?",
+            (name, node_type, lat, lon, now, now, advert_ts or 0, best, json.dumps(obs), clock_offset, key),
         )
 
     def touch_prefix(self, prefix: str, now: float) -> None:
