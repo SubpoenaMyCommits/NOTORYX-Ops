@@ -162,8 +162,55 @@ class DemoNetwork:
         for _ in range(hours * per_hour):
             self.one(now - self.rng.uniform(0, hours * 3600))
 
+    def seed_fleet_history(self, store: Any, days: int = 7, every_s: int = 1800) -> None:
+        """A week of made-up status history for the demo fleet, so forecasts work from the first minute."""
+        now = self.t0
+        for idx, node in enumerate(self.fleet):
+            rep = store.one("SELECT id FROM repeaters WHERE public_key = ?", (node["key"].hex(),))
+            if not rep or store.one("SELECT 1 x FROM repeater_status WHERE repeater_id = ?", (rep["id"],)):
+                continue
+            t = now - days * 86400
+            while t < now - every_s:
+                store.add_status(rep["id"], {"polled_at": t, "ok": 1, "battery_mv": demo_battery_mv(idx, t, now),
+                                             "noise_floor": self.rng.randint(-116, -104),
+                                             "last_snr": self.rng.randint(-20, 40) / 4,
+                                             "uptime_s": int(20 * 86400 - (now - t))})
+                t += every_s
+
+    def linked_peers(self) -> list[dict[str, Any]]:
+        """Two invented stations for the Linked stations page. The north one reaches Ridge Top, which this
+        station can't, so the page shows a reading covered by another station."""
+        now = time.time()
+        by = {n["name"]: n["key"].hex() for n in self.nodes}
+
+        def rep(name: str, mv: int, pct: int, state: str, text: str, hours: float | None = None,
+                solar: bool = False, clock: str | None = None, mins: int = 9) -> dict[str, Any]:
+            return {"key": by[name], "name": name, "checked_at": now - mins * 60, "last_heard": now - mins * 60,
+                    "poll_ok": True, "watch_only": False, "battery_mv": mv, "pct": pct, "state": state, "text": text,
+                    "hours_left": hours, "empty_at": now + hours * 3600 if hours else None, "solar": solar,
+                    "clock": clock, "firmware": "v1.11.0", "noise_floor": -110, "uptime_s": 900000, "alerts": []}
+
+        return [
+            {"id": "demo-north", "station": "Demo Station North", "version": "", "sent_at": now - 240, "repeaters": [
+                rep("Demo Ridge Top", 3705, 14, "draining", "Draining: about 21 h left at this rate.", 21),
+                rep("Demo North Pass", 4010, 79, "solar_ok", "Recharges every day and holds through the night.", solar=True),
+                rep("Demo Lake Cabin", 3890, 63, "solar_declining",
+                    "Recharges each day, but each night ends lower: about 6 days until it doesn't make it through the night.",
+                    140, solar=True),
+                rep("Demo Ski Hut", 4150, 94, "steady", "Steady: no drain worth worrying about."),
+            ]},
+            {"id": "demo-south", "station": "Demo Station South", "version": "", "sent_at": now - 660, "repeaters": [
+                rep("Demo Barn", 3960, 72, "solar_ok", "Recharges every day and holds through the night.", solar=True, mins=14),
+                rep("Demo Quarry", 3840, 50, "steady", "Steady: no drain worth worrying about.", clock="2 days behind", mins=14),
+                rep("Demo River Bridge", 3760, 28, "not_recharging", "Stopped recharging: about 4 days left at this rate.",
+                    96, solar=True, mins=14),
+            ]},
+        ]
+
     def start(self) -> None:
         async def run():
+            for node in self.repeaters[1:]:
+                self.emit(self.advert(node, 0))
             while True:
                 await asyncio.sleep(self.rng.uniform(1.5, 5))
                 self.one()
