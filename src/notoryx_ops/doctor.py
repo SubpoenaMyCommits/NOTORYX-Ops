@@ -254,6 +254,8 @@ def examine(store: Store, observer: str = "Station radio", counts: dict[str, int
     checks = [
         check_spof(g),
         check_fleet(store),
+        check_batteries(store, now, warn_hours),
+        check_clocks(store, now, clock_minutes),
         check_echo(store, since, observer),
         check_chatty(store, since),
         check_floods(store, since),

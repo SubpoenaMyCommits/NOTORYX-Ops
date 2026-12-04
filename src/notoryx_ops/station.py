@@ -165,6 +165,10 @@ class Station:
         if (self.cfg.stats_push_enabled, self.cfg.stats_push_url, self.cfg.stats_push_token) != push_before:
             self.stats_push.stop()
             self.stats_push.start()
+        if (self.cfg.linked_enabled, self.cfg.linked_code, self.cfg.linked_url) != linked_before:
+            self.linked.stop()
+            self.linked.last_sent = None
+            self.linked.start()
         if not self.cfg.network_share_enabled:
             self.net_share.clear()  # turning it off drops anything not yet sent
         if (self.cfg.share_enabled, self.cfg.share_port) != share_before:

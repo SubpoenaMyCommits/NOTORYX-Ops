@@ -80,6 +80,14 @@ class DemoNetwork:
                                "lat": CENTER[0] + self.rng.uniform(-0.1, 0.1) + (0.25 if far else 0),
                                "lon": CENTER[1] + self.rng.uniform(-0.1, 0.1)})
         self.repeaters = [n for n in self.nodes if n["type"] == 2]
+        by_name = {n["name"]: n for n in self.repeaters}
+        self.spur: list[dict[str, Any]] = []
+        for gate, behind in SPURS.items():
+            for name, dlat, dlon in behind:
+                node = {"name": name, "key": _key(name), "type": 2, "gate": by_name[gate],
+                        "lat": CENTER[0] + dlat, "lon": CENTER[1] + dlon}
+                self.spur.append(node)
+                self.nodes.append(node)
         self.observers = ["Demo Observer North", "Demo Observer South", "Station radio"]
         self._task: asyncio.Task | None = None
 

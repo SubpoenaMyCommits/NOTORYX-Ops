@@ -424,7 +424,7 @@ export default function Fleet() {
         <table>
           <thead>
             <tr>
-              <th>Repeater</th><th>Status</th><th>Battery</th><th>Noise</th><th>Last SNR</th><th>Uptime</th><th>Firmware</th><th>Last heard</th><th></th>
+              <th>Repeater</th><th>Status</th><th>Battery</th><th>Outlook</th><th>Noise</th><th>Last SNR</th><th>Uptime</th><th>Firmware</th><th>Last heard</th><th></th>
             </tr>
           </thead>
           <tbody>

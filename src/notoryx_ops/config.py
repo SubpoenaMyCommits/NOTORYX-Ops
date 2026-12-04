@@ -267,6 +267,7 @@ def load(path: Path | None = None) -> Config:
     fl, al = raw.get("fleet", {}), raw.get("alerts", {})
     tr = raw.get("terrain", {})
     sh = raw.get("share", {})
+    ln = raw.get("linked", {})
     ig, ha, pg = raw.get("integrations", {}), raw.get("homeassistant", {}), raw.get("postgres", {})
     data_dir = Path(st.get("data_dir", "data")).expanduser()
     if not data_dir.is_absolute():

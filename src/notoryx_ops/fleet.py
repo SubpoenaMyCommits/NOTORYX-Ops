@@ -253,6 +253,21 @@ class Fleet:
                 await asyncio.sleep(STATUS_RETRY_PAUSE_S)
         raise RadioError("No status reply.")  # unreachable; keeps type checkers happy
 
+    async def sync_clock(self, rid: int) -> dict[str, Any]:
+        """Ask a repeater to set its clock from this station's. Repeaters refuse to move a clock backwards."""
+        rep = next((r for r in self.store.repeaters(include_password=True) if r["id"] == rid), None)
+        if rep is None:
+            raise ValueError("No such repeater.")
+        if not rep["password"]:
+            raise RadioError("No admin password saved for this repeater.")
+        async with self._lock:
+            await self.radio.login(rep["public_key"], rep["password"])
+            await asyncio.sleep(AFTER_LOGIN_PAUSE_S)
+            reply = await self.radio.command(rep["public_key"], "clock sync")
+        ok = "err" not in reply.lower()
+        self.store.audit("clock_sync", {"id": rid, "reply": reply[:80], "ok": ok})
+        return {"ok": ok, "reply": reply}
+
     # ---- bulk settings ----------------------------------------------------
     @staticmethod
     def check_setting(key: str, value: str) -> None:

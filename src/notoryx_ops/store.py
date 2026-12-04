@@ -192,6 +192,8 @@ class Store:
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(repeaters)")}
             if "watch_only" not in cols:
                 self.db.execute("ALTER TABLE repeaters ADD COLUMN watch_only INTEGER NOT NULL DEFAULT 0")
+            if "battery_type" not in cols:
+                self.db.execute("ALTER TABLE repeaters ADD COLUMN battery_type TEXT NOT NULL DEFAULT 'liion'")
 
     def _migrate(self) -> None:
         """Record the schema version. Each step brings a database up from the version before it.
