@@ -341,3 +341,13 @@ a.btn:hover { border-color: var(--text-3); }
 @keyframes health-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 60%, transparent); }
   70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .health-row, .health-row.bad .health-dot { animation: none; } }
+
+/* Update notice in the sidebar */
+.side .foot .update-badge { display: flex; align-items: center; gap: 9px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius);
+  border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); text-decoration: none; }
+.side .foot .update-badge:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.side .foot .update-badge svg { color: var(--accent); flex: none; }
+.side .foot .update-badge span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.side .foot .update-badge strong { font-size: 12.5px; }
+.side .foot .update-badge small { font-size: 11px; color: var(--text-2); }
+.update-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); padding: 0; }

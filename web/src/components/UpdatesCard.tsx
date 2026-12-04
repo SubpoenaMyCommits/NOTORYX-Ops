@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 
 type Addon = { id: string; name: string; about: string; license: string; available: string; installed: string | null; newer: boolean };
@@ -101,6 +102,11 @@ export default function UpdatesCard() {
     }
   }
 
+  // The sidebar's "Update available" notice lands here.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === "#set-updates") document.getElementById("set-updates")?.scrollIntoView({ block: "start" });
+  }, [hash]);
   return (
     <div className="card" id="set-updates">
       <h2>Updates and add-ons</h2>
