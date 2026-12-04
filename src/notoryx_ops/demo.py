@@ -265,8 +265,8 @@ class DemoRadio:
     async def status(self, key: str) -> dict[str, Any]:
         await asyncio.sleep(0.3)
         self._check(key)
-        self._battery[key] = self._battery.get(key, 4000) - random.randint(0, 25)
-        return {"bat": self._battery[key], "tx_queue_len": 0, "noise_floor": random.randint(-116, -104),
+        return {"bat": demo_battery_mv(self._fleet_idx.get(key, 0), time.time(), self.net.t0),
+                "tx_queue_len": 0, "noise_floor": random.randint(-116, -104),
                 "last_rssi": random.randint(-110, -70), "nb_recv": random.randint(5000, 9000),
                 "nb_sent": random.randint(2000, 4000), "airtime": random.randint(600, 2400),
                 "uptime": random.randint(86400, 40 * 86400), "last_snr": random.randint(-20, 40) / 4,
