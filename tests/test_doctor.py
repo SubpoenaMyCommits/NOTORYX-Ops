@@ -38,6 +38,42 @@ def test_graph_reports_who_is_cut_off():
     assert g["summary"]["observers"] == 1
 
 
+def chain(s: Store):
+    keys = {"Hill": "aa" + "0" * 62, "Barn": "bb" + "0" * 62, "Creek": "cc" + "0" * 62}
+    for n, k in keys.items():
+        node(s, k, n)
+    for i in range(3):
+        packet(s, f"h{i}", ["cc", "bb", "aa"], snr=4)
+    return keys
+
+
+def test_what_if_repeater_gives_the_far_end_a_backup_route():
+    s = Store(":memory:")
+    k = chain(s)
+    # a new repeater that hears the station and Creek closes the chain into a ring
+    w = netgraph.what_if(s, ["obs:Station radio", k["Creek"]])
+    assert (w["single_points_before"], w["single_points_after"]) == (2, 0)
+    assert {p["name"]: p["status"] for p in w["points"]} == {"Hill": "fixed", "Barn": "fixed"}
+    assert {g["name"]: g["safe"] for g in w["gained"]} == {"Barn": True, "Creek": True}
+    assert (w["at_risk_before"], w["at_risk_after"]) == (2, 0)
+    # the real graph is untouched
+    assert len(netgraph.graph(s)["single_points"]) == 2
+
+
+def test_what_if_partial_help_and_bad_links():
+    s = Store(":memory:")
+    k = chain(s)
+    # hears the station and Barn: Hill no longer matters, Barn still cuts off Creek
+    w = netgraph.what_if(s, ["obs:Station radio", k["Barn"], "ff" * 32])
+    assert w["unknown_links"] == 1
+    assert {p["name"]: p["status"] for p in w["points"]} == {"Hill": "fixed", "Barn": "same"}
+    assert {g["name"]: g["safe"] for g in w["gained"]} == {"Barn": True, "Creek": False}
+    # a repeater that only hears one node changes nothing, and is never itself counted as critical
+    w = netgraph.what_if(s, [k["Creek"]])
+    assert (w["single_points_before"], w["single_points_after"], w["gained_total"]) == (2, 2, 0)
+    assert netgraph.what_if(s, [])["single_points_after"] == 2
+
+
 def test_quality_labels():
     assert [netgraph.quality(x) for x in (None, 8, 0, -5, -12)] == ["unknown", "strong", "good", "fair", "weak"]
 

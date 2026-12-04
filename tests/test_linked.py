@@ -23,14 +23,23 @@ class Relay:
         self.groups: dict[str, dict[str, dict]] = {}
         self.calls: list[tuple[str, str]] = []
         self.down = False
+        self.keys_seen: list[str | None] = []
+        self.owners: dict[str, str] = {}
 
-    def __call__(self, method: str, url: str, body: bytes | None = None) -> dict:
+    def __call__(self, method: str, url: str, body: bytes | None = None, station_key: str | None = None) -> dict:
         self.calls.append((method, url))
+        self.keys_seen.append(station_key)
         if self.down:
             raise RuntimeError("The relay answered HTTP 503.")
         m = re.search(r"/linked/v1/([0-9a-f]{32})(?:/([0-9a-f]{16}))?$", url)
         assert m, url
         group = self.groups.setdefault(m.group(1), {})
+        if method in ("PUT", "DELETE"):
+            slot = f"{m.group(1)}/{m.group(2)}"
+            if self.owners.get(slot) not in (None, station_key):
+                raise RuntimeError("this slot belongs to another station")
+            if station_key:
+                self.owners[slot] = station_key
         if method == "PUT":
             group[m.group(2)] = {"updated_at": NOW, "blob": json.loads(body)["blob"]}
             return {"ok": True}

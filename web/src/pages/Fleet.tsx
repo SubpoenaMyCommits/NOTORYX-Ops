@@ -27,7 +27,17 @@ type Rep = {
 type Forecast = {
   state: string; pct: number | null; hours_left: number | null; empty_at: number | null;
   solar: boolean; confidence: string; text: string; per_day: number | null;
+  readings?: number; span_hours?: number; latest_age_hours?: number | null;
 };
+
+/** How much history is behind a forecast, in plain words. */
+function evidence(f: Forecast | undefined): string | null {
+  if (!f || !f.readings) return null;
+  const span = f.span_hours ?? 0;
+  const over = span < 1 ? "under an hour" : span < 48 ? `${Math.round(span)} h` : `${Math.round(span / 24)} days`;
+  const stale = f.latest_age_hours != null && f.latest_age_hours > 6 ? ` The newest reading is ${Math.round(f.latest_age_hours)} h old, so this may be out of date.` : "";
+  return `Based on ${f.readings} reading${f.readings === 1 ? "" : "s"} over ${over}.${stale}`;
+}
 
 const BATTERY_KINDS: Record<string, string> = { liion: "Li-ion or LiPo", lifepo4: "LiFePO4", other: "Something else" };
 

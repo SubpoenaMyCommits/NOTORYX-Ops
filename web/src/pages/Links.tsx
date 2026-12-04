@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GeoJSONSource, Map as MlMap } from "maplibre-gl";
+import { GeoJSONSource, Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import MapView, { fitTo, onGlobe } from "../components/MapView";
-import { useApi } from "../api";
+import { api, useApi } from "../api";
+import { fmtDistance, nearestRadius, radiusChoices, useUnits } from "../units";
 import "./doctor.css";
 import { currentTheme, nodeColor, onTheme } from "../themes";
 
@@ -9,6 +10,40 @@ type GNode = { id: string; name: string; kind: string; lat: number | null; lon: 
 type GLink = { a: string; b: string; count: number; snr: number | null; quality: string; source: string };
 type Spof = { id: string; name: string; cuts_off: number; cut_off: { id: string; name: string }[] };
 type Graph = { hours: number; nodes: GNode[]; links: GLink[]; single_points: Spof[]; summary: Record<string, number> };
+
+type WhatIf = {
+  links: { id: string; name: string }[];
+  single_points_before: number;
+  single_points_after: number;
+  at_risk_before: number;
+  at_risk_after: number;
+  points: { id: string; name: string; before: number; after: number; status: "fixed" | "better" | "same" }[];
+  gained: { id: string; name: string; safe: boolean }[];
+  gained_total: number;
+  newly_reachable: { id: string; name: string }[];
+  newly_reachable_total: number;
+};
+/** Kinds that pass traffic on, so a new repeater could lean on them. */
+const RELAYS = new Set(["repeater", "room", "observer"]);
+
+function metres(a: [number, number], b: [number, number]): number {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLon = (b[0] - a[0]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+function ring(c: [number, number], km: number): [number, number][] {
+  const out: [number, number][] = [];
+  const dLat = km / 110.574;
+  const dLon = km / (111.32 * Math.max(0.05, Math.cos((c[1] * Math.PI) / 180)));
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * 2 * Math.PI;
+    out.push([c[0] + dLon * Math.cos(a), c[1] + dLat * Math.sin(a)]);
+  }
+  return out;
+}
 
 const WINDOWS: [number, string][] = [[6, "6 h"], [24, "Day"], [168, "Week"]];
 const QUALITY = ["strong", "good", "fair", "weak", "unknown"] as const;
