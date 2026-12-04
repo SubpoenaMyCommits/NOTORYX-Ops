@@ -47,3 +47,7 @@
 .lk-spof span { font-size: 12px; color: var(--text-2); }
 .lk-spof.on { box-shadow: 0 0 0 2px var(--bad); }
 @media (prefers-reduced-motion: reduce) { .doc-ring-fill, .doc-bar > div, .doc-check { transition: none; } }
+.lk-plan { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.lk-plan-links { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; max-height: 150px; overflow-y: auto; }
+.lk-result { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.doc-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }

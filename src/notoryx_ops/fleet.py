@@ -215,7 +215,7 @@ class Fleet:
         row: dict[str, Any]
         try:
             if rep.get("password"):
-                await self.radio.login(key, rep["password"])
+                await self._login_with_retry(key, rep["password"])
                 await asyncio.sleep(AFTER_LOGIN_PAUSE_S)
             st = await self._status_with_retry(key)
             row = {"polled_at": now, **status_row(st)}

@@ -67,6 +67,16 @@ export default function Links() {
   const [show, setShow] = useState<Record<string, boolean>>({ strong: true, good: true, fair: true, weak: true, unknown: true });
   const { data: g, error } = useApi<Graph>(`/api/netgraph?hours=${hours}`, 60000);
   const { data: st } = useApi<any>("/api/station", 60000);
+  const units = useUnits();
+  const choices = radiusChoices(units, "small");
+  const [planning, setPlanning] = useState(false);
+  const [spot, setSpot] = useState<[number, number] | null>(null);
+  const [km, setKm] = useState(10);
+  const [skip, setSkip] = useState<Record<string, boolean>>({});
+  const [wi, setWi] = useState<WhatIf | null>(null);
+  const [wiErr, setWiErr] = useState<string | null>(null);
+  const planRef = useRef(false);
+  planRef.current = planning;
   const map = useRef<MlMap | null>(null);
   const fitted = useRef(false);
   const [, setLook] = useState(0);

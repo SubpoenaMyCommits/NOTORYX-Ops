@@ -110,11 +110,13 @@ Two optional switches send numbers for public pages. Both are off until you turn
 - **Not recharging**: it used to climb every day and has not for two days. Check the panel, its cable and the charge controller.
 - **Learning**: a forecast needs about a day of readings.
 
+Under each outlook the panel says how many readings it is based on and over how long, so you can tell a forecast built on two days of data from one built on two weeks.
+
 An alert goes out when a forecast drops under **Warn before a battery runs out** (48 hours unless you change it in **Settings → Fleet**), and when a solar repeater stops recharging. Pick the battery type for each repeater in its panel on My fleet: Li-ion or LiPo, LiFePO4, or something else (no forecast).
 
 Forecasts come from voltage alone, so treat them as early warnings and not as a fuel gauge. Cold weather and heavy traffic drain a battery faster, and a LiFePO4 cell holds nearly the same voltage for most of its charge, so its forecast is rougher.
 
-**Clocks.** Every advert carries the sender's own time. The station compares it with its own clock when it hears the advert, which costs no airtime, and shows repeaters whose clock is off. Other nodes can ignore adverts and messages from a repeater with a wrong clock. For a repeater you own, **Sync clock** in its panel logs in and sends `clock sync`. Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen. If nearly every repeater looks wrong, check the date and time on the station computer.
+**Clocks.** Every advert carries the sender's own time. The station compares it with its own clock when it hears the advert, which costs no airtime, and shows repeaters whose clock is off. Other nodes can ignore adverts and messages from a repeater with a wrong clock. For a repeater you own, **Sync clock** is always in its panel once its admin password is saved. It logs in and sends `clock sync`. Repeaters refuse to move a clock backwards, so one that runs ahead has to be set from its own admin screen. If nearly every repeater looks wrong, check the date and time on the station computer.
 
 ## Linked stations
 

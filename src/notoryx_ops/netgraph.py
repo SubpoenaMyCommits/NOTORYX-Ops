@@ -118,6 +118,27 @@ def _build(store: Store, hours: int, now: float):
         adj[e["a"]].add(e["b"])
         adj[e["b"]].add(e["a"])
         e["quality"] = quality(e["snr"])
+    return nodes, edges, adj
+
+
+def _cuts(adj: dict[str, set[str]], skip: str | None = None) -> tuple[dict[str, list[str]], set[str]]:
+    """Each single point of failure with everything it would cut off from the observers, and what they reach now."""
+    observers = sorted(k for k in adj if k.startswith("obs:"))
+    reachable = _reach(adj, observers)
+    out: dict[str, list[str]] = {}
+    for c in articulation(adj):
+        if c.startswith("obs:") or c == skip:
+            continue
+        lost = sorted(reachable - _reach(adj, observers, without=c) - {c, skip})
+        if lost:
+            out[c] = lost
+    return out, reachable
+
+
+def graph(store: Store, hours: int = 24, now: float | None = None) -> dict[str, Any]:
+    """Nodes, links with quality, and the single points of failure, for the link map and the Mesh Doctor."""
+    now = now or time.time()
+    nodes, edges, adj = _build(store, hours, now)
 
     observers = sorted(k for k in adj if k.startswith("obs:"))
     out_nodes = []

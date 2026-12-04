@@ -163,7 +163,7 @@ def test_station_id_is_random_and_kept(tmp_path):
 
 def test_api_create_join_leave(tmp_path, monkeypatch):
     relay = Relay()
-    monkeypatch.setattr(linked.LinkedStations, "_http", lambda self, m, u, b=None: relay(m, u, b))
+    monkeypatch.setattr(linked.LinkedStations, "_http", lambda self, m, u, b=None, k=None: relay(m, u, b, k))
     cfg = Config(path=tmp_path / "c.toml", data_dir=tmp_path, demo=True, stagger_seconds=0)
     with TestClient(create_app(cfg)) as c:
         v = c.get("/api/linked").json()

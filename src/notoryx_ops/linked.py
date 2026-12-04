@@ -203,6 +203,32 @@ class LinkedStations:
                     log.warning("couldn't save the linked station id; a new one is used after a restart")
         return self._id
 
+    def _saved(self, filename: str, nbytes: int) -> str:
+        """A random hex value kept in the data folder, made the first time it is needed."""
+        p = Path(self.cfg.data_dir) / filename
+        try:
+            value = p.read_text().strip()
+        except OSError:
+            value = ""
+        if len(value) != nbytes * 2 or any(c not in "0123456789abcdef" for c in value):
+            value = secrets.token_hex(nbytes)
+            try:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(value)
+                p.chmod(0o600)
+            except OSError:
+                log.warning("couldn't save %s; a new one is used after a restart", filename)
+        return value
+
+    @property
+    def station_key(self) -> str:
+        """This station's own secret for its slot at the relay. With it set, no other member of the group
+        can overwrite or remove this station's summary. It never leaves in a summary and the relay keeps
+        only a hash of it."""
+        if self._secret is None:
+            self._secret = self._saved("linked_station_key", 16)
+        return self._secret
+
     def _key(self) -> tuple[bytes, str]:
         code = self.cfg.linked_code
         if self._keys is None or self._keys[0] != code:

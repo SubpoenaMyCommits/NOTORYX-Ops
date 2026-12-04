@@ -110,6 +110,7 @@ function Outlook({ rep, onChange, onMsg }: { rep: Rep; onChange: () => void; onM
               {f.confidence === "low" ? " · rough estimate" : ""}
             </div>
           )}
+          {evidence(f) && <div className="small muted" style={{ marginTop: 6 }}>{evidence(f)}</div>}
           <div className="small faint" style={{ marginTop: 8 }}>
             Forecasts come from voltage history alone, so treat them as early warnings. Cold weather and heavy traffic drain faster.
           </div>
