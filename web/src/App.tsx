@@ -56,6 +56,8 @@ function Dashboard() {
   const battery = batteryPercent(health?.battery_mv);
   const { data: upd } = useApi<any>(me?.is_admin ? "/api/updates" : null, 6 * 3600 * 1000);
   const update = upd?.newer ? upd.latest?.version : null;
+  const addonUpdates = ((upd?.addons || []) as any[]).filter((a) => a.newer).length;
+  const updateText = update ? `Version ${update} is ready` : addonUpdates ? `${addonUpdates} add-on update${addonUpdates > 1 ? "s" : ""}` : null;
   const [wizard, setWizard] = useState(false);
   const asked = useRef(false);
   // A brand-new station (no radio, no feeds) opens the setup guide once. Station › Setup guide opens it again.
@@ -86,6 +88,7 @@ function Dashboard() {
                 <NavIcon to={to} />
                 {label}
                 {to === "/alerts" && open && open.length > 0 && <span className="count pill warn">{open.length}</span>}
+                {to === "/settings" && updateText && <span className="count update-dot" role="img" aria-label="Update available" />}
               </NavLink>
             ))}
           </div>
@@ -101,6 +104,18 @@ function Dashboard() {
           </div>
         )}
         <div className="foot">
+          {updateText && (
+            <NavLink to="/settings#set-updates" className="update-badge" title="Open Settings to install it">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M8 11.5v-6M5.2 7.8 8 5l2.8 2.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>
+                <strong>Update available</strong>
+                <small>{updateText}</small>
+              </span>
+            </NavLink>
+          )}
           <LookButton />
           <div style={{ marginTop: 8 }}>{info?.name || "Station"}</div>
           <div>
@@ -116,7 +131,6 @@ function Dashboard() {
           )}
           <div>
             v{info?.version || ""}
-            {update && <> · <NavLink to="/settings" className="inline-link">{update} is out</NavLink></>}
           </div>
           {me?.user && (
             <div className="row" style={{ marginTop: 6 }}>
